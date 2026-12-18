@@ -269,6 +269,7 @@
       froedeUi.toast(`froede: ${response.error}`, "bad");
     }
     strip?.redraw(activeSlide);
+    redrawWhenSettled();
     return response.ok;
   }
 
@@ -1822,6 +1823,7 @@
     applyFrame();
     strip.rebuild();
     strip.mark(activeSlide);
+    redrawWhenSettled();
     showSlidePanel();
 
     slideWatcher = new MutationObserver(() => requestAnimationFrame(syncSlide));
@@ -1837,7 +1839,19 @@
     else if (focusList) strip.focusRow(activeSlide);
   }
 
+  let settleTimer = 0;
+
+  /** Scripts that count up or type a text may still be at it when it is drawn. */
+  function redrawWhenSettled(): void {
+    clearTimeout(settleTimer);
+    settleTimer = window.setTimeout(() => {
+      if (drag) redrawWhenSettled();
+      else strip?.redraw(activeSlide);
+    }, 2500);
+  }
+
   function closeDeck(): void {
+    clearTimeout(settleTimer);
     slideWatcher?.disconnect();
     slideWatcher = null;
     strip?.destroy();

@@ -103,7 +103,7 @@ const froedeUi = (() => {
     input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
     input[type="color"].none::-webkit-color-swatch { background: linear-gradient(135deg, #fff 46%, #e5006e 46% 54%, #fff 54%) !important; }
     input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); cursor: pointer; flex: none; }
-    .panel .tips { margin: 18px 0 0; padding: 0; list-style: none; color: var(--soft); display: grid; gap: 8px; }
+    .panel .tips { margin: 18px 0 0; padding: 0; list-style: none; color: var(--soft); display: grid; gap: 8px; text-wrap: pretty; }
     .panel .tips b { color: var(--ink); font-weight: 600; }
 
     .strip {
