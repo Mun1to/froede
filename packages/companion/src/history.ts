@@ -1,7 +1,7 @@
 import { promises as fs } from "node:fs";
 import { FroedeError } from "./errors.js";
 
-interface FileChange {
+export interface FileChange {
   /** Absolute path, already validated to live inside the project root. */
   file: string;
   before: string;
@@ -37,6 +37,11 @@ export class EditHistory {
 
   record(change: FileChange): void {
     this.pending?.push(change);
+  }
+
+  /** What the action in progress has written so far. */
+  current(): readonly FileChange[] {
+    return this.pending ?? [];
   }
 
   /** Closes the action. An action that wrote nothing leaves no entry. */

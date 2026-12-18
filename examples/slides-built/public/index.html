@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Built deck</title>
+<style>
+  html, body { height: 100%; margin: 0; }
+  body { font-family: system-ui, sans-serif; }
+  .slide { display: none; position: fixed; inset: 0; padding: 8vh 8vw; box-sizing: border-box; background: #f4f6fb; color: #16213a; }
+  .slide.on { display: block; }
+  h2 { font-size: 8vh; margin: 0 0 4vh; }
+  p { font-size: 4vh; max-width: 70vw; }
+</style>
+</head>
+<body>
+<main>
+  <!-- cover -->
+  <section class="slide">
+    <h2>A deck made of parts</h2>
+    <p>Each slide lives in its own file.</p>
+  </section>
+
+  <!-- the plan -->
+  <section class="slide">
+    <h2>Edit here, <b>keep</b> it there</h2>
+    <p>froede saves the change in the part it came from.</p>
+  </section>
+
+  <section class="slide">
+    <h2>Thanks</h2>
+    <p>Run the build again: nothing is lost.</p>
+  </section>
+
+  <section class="slide">
+    <h2>Written inside the script</h2>
+    <p>This one has no file of its own.</p>
+  </section>
+</main>
+<script>
+  const all = [...document.querySelectorAll(".slide")];
+  let at = 0;
+  const go = (n) => { at = Math.max(0, Math.min(n, all.length - 1)); all.forEach((s, i) => s.classList.toggle("on", i === at)); };
+  addEventListener("keydown", (e) => { if (e.key === "ArrowRight") go(at + 1); if (e.key === "ArrowLeft") go(at - 1); });
+  go(0);
+</script>
+</body>
+</html>

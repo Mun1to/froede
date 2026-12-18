@@ -1,9 +1,12 @@
+import { promises as fs } from "node:fs";
 import http from "node:http";
 import path from "node:path";
 import { WebSocketServer, type WebSocket } from "ws";
 import {
   ClientMessage,
+  MIN_PROTOCOL_VERSION,
   PROTOCOL_VERSION,
+  type EditTarget,
   type ServerMessage,
 } from "froede-protocol";
 import { publicErrorMessage } from "./errors.js";
@@ -13,17 +16,22 @@ import {
   loadApprovedExtensions,
 } from "./extensions.js";
 import { history } from "./history.js";
+import { findGenerator, saveAtSource } from "./origin.js";
 import {
   applyReactAttrEdit,
+  applyReactContentEdit,
   applyReactDelete,
   applyReactStyleEdit,
   applyReactTextEdit,
 } from "./targets/reactSource.js";
+import { applySlideOp } from "./targets/slides.js";
 import {
   applyStaticAttrEdit,
+  applyStaticContentEdit,
   applyStaticDelete,
   applyStaticStyleEdit,
   applyStaticTextEdit,
+  locatePage,
 } from "./targets/staticHtml.js";
 import { tokensMatch } from "./token.js";
 
@@ -44,6 +52,8 @@ const EDIT_LABELS: Record<string, string> = {
   "write-style": "style change",
   "write-attr": "attribute change",
   "delete-element": "delete",
+  "write-content": "text edit",
+  "slide-op": "slide change",
 };
 
 export interface CompanionServer {
@@ -53,11 +63,20 @@ export interface CompanionServer {
 
 export async function startServer(options: {
   root: string;
+  /**
+   * Folder the static pages are served from, when it is not the root itself.
+   * Always inside the root: it says where a URL points, it never widens what
+   * can be written.
+   */
+  site?: string;
   port: number;
   token: string;
   log?: (line: string) => void;
 }): Promise<CompanionServer> {
   const log = options.log ?? (() => {});
+  const siteRoot = options.site ?? options.root;
+  const relativeToRoot = (file: string): string =>
+    path.relative(options.root, file).split(path.sep).join("/");
 
   // The extension's stable ID in the Chrome Web Store. Locking the accepted
   // Origin to this exact ID means no other installed extension can reach the
@@ -174,7 +193,11 @@ export async function startServer(options: {
         send(ws, {
           type: "pong",
           requestId,
-          protocolVersion: PROTOCOL_VERSION,
+          protocolVersion:
+            msg.protocolVersion >= MIN_PROTOCOL_VERSION &&
+            msg.protocolVersion < PROTOCOL_VERSION
+              ? msg.protocolVersion
+              : PROTOCOL_VERSION,
           companionVersion: COMPANION_VERSION,
           root: options.root,
         });
@@ -184,9 +207,7 @@ export async function startServer(options: {
       if (msg.type === "undo" || msg.type === "redo") {
         const done =
           msg.type === "undo" ? await history.undo() : await history.redo();
-        const files = done.files
-          .map((f) => path.relative(options.root, f).split(path.sep).join("/"))
-          .join(", ");
+        const files = done.files.map(relativeToRoot).join(", ");
         log(`${msg.type}: ${done.label} (${files})`);
         const depth = history.depth();
         send(ws, {
@@ -200,98 +221,49 @@ export async function startServer(options: {
         return;
       }
 
-      const { target } = msg;
-      // One user action = one history entry, even if it spans several files.
-      history.begin();
-      let result: { file: string };
-      if (msg.type === "write-text") {
-        result =
-          target.kind === "react"
-            ? await applyReactTextEdit({
-                root: options.root,
-                file: target.file,
-                line: target.line,
-                column: target.column,
-                previousText: msg.previousText,
-                newText: msg.newText,
-                onlyInstance: msg.onlyInstance,
-              })
-            : await applyStaticTextEdit({
-                root: options.root,
-                urlPath: target.urlPath,
-                domPath: target.domPath,
-                previousText: msg.previousText,
-                newText: msg.newText,
-              });
-      } else if (msg.type === "write-style") {
-        result =
-          target.kind === "react"
-            ? await applyReactStyleEdit({
-                root: options.root,
-                file: target.file,
-                line: target.line,
-                column: target.column,
-                previousStyle: msg.previousStyle,
-                style: msg.style,
-                onlyInstance: msg.onlyInstance,
-              })
-            : await applyStaticStyleEdit({
-                root: options.root,
-                urlPath: target.urlPath,
-                domPath: target.domPath,
-                previousStyle: msg.previousStyle,
-                style: msg.style,
-              });
-      } else if (msg.type === "write-attr") {
-        result =
-          target.kind === "react"
-            ? await applyReactAttrEdit({
-                root: options.root,
-                file: target.file,
-                line: target.line,
-                column: target.column,
-                name: msg.name,
-                previousValue: msg.previousValue,
-                newValue: msg.newValue,
-                onlyInstance: msg.onlyInstance,
-              })
-            : await applyStaticAttrEdit({
-                root: options.root,
-                urlPath: target.urlPath,
-                domPath: target.domPath,
-                name: msg.name,
-                previousValue: msg.previousValue,
-                newValue: msg.newValue,
-              });
-      } else {
-        result =
-          target.kind === "react"
-            ? await applyReactDelete({
-                root: options.root,
-                file: target.file,
-                line: target.line,
-                column: target.column,
-                previousTag: msg.previousTag,
-              })
-            : await applyStaticDelete({
-                root: options.root,
-                urlPath: target.urlPath,
-                domPath: target.domPath,
-                previousTag: msg.previousTag,
-              });
+      if (msg.type === "page-info") {
+        const { absFile } = await locatePage(siteRoot, msg.urlPath);
+        const html = await fs.readFile(absFile, "utf8");
+        const generator = await findGenerator(options.root, absFile, html);
+        const depth = history.depth();
+        send(ws, {
+          type: "page-info",
+          requestId,
+          ok: true,
+          file: relativeToRoot(absFile),
+          generatedBy: generator?.name,
+          sourceReachable: generator ? generator.script !== null : undefined,
+          startIn: generator?.startIn && path.basename(generator.startIn),
+          site:
+            generator?.startIn &&
+            path.relative(generator.startIn, siteRoot).split(path.sep).join("/"),
+          undoDepth: depth.undo,
+          redoDepth: depth.redo,
+        });
+        return;
       }
 
-      history.commit(EDIT_LABELS[msg.type] ?? msg.type);
-      log(`wrote ${result.file}`);
-      const depth = history.depth();
-      send(ws, {
-        type: "write-result",
-        requestId,
-        ok: true,
-        file: result.file,
-        undoDepth: depth.undo,
-        redoDepth: depth.redo,
-      });
+      if (msg.type === "slide-op") {
+        history.begin();
+        await applySlideOp({
+          root: siteRoot,
+          urlPath: msg.urlPath,
+          containerPath: msg.containerPath,
+          slides: msg.slides,
+          op: msg.op,
+          index: msg.index,
+          to: msg.to,
+          activeClass: msg.activeClass,
+          expect: msg.expect,
+        });
+        await finish(ws, requestId, `${msg.op} slide`, true);
+        return;
+      }
+
+      // One user action = one history entry, even if it spans several files.
+      history.begin();
+      await applyEdit(msg);
+      await finish(ws, requestId, EDIT_LABELS[msg.type] ?? msg.type, msg.target.kind === "static-html");
     } catch (err) {
       // A failed action must not leave a half-open entry in the history.
       history.abort();
@@ -305,6 +277,72 @@ export async function startServer(options: {
         error: publicErrorMessage(err),
       });
     }
+  }
+
+  /** Sends an edit on one element to the code that knows its kind of file. */
+  async function applyEdit(msg: Extract<ClientMessage, { target: EditTarget }>): Promise<void> {
+    const { target } = msg;
+    if (target.kind === "react") {
+      const at = { root: options.root, ...target };
+      if (msg.type === "write-text") await applyReactTextEdit({ ...msg, ...at });
+      else if (msg.type === "write-content") await applyReactContentEdit({ ...msg, ...at });
+      else if (msg.type === "write-style") await applyReactStyleEdit({ ...msg, ...at });
+      else if (msg.type === "write-attr") await applyReactAttrEdit({ ...msg, ...at });
+      else await applyReactDelete({ ...msg, ...at });
+      return;
+    }
+    const at = { root: siteRoot, ...target };
+    if (msg.type === "write-text") await applyStaticTextEdit({ ...msg, ...at });
+    else if (msg.type === "write-content") await applyStaticContentEdit({ ...msg, ...at });
+    else if (msg.type === "write-style") await applyStaticStyleEdit({ ...msg, ...at });
+    else if (msg.type === "write-attr") await applyStaticAttrEdit({ ...msg, ...at });
+    else await applyStaticDelete({ ...msg, ...at });
+  }
+
+  /**
+   * Closes one user action: saves it at the source too when the page is
+   * generated, files everything under a single undo step and reports back.
+   */
+  async function finish(
+    ws: WebSocket,
+    requestId: string,
+    label: string,
+    isStatic: boolean,
+  ): Promise<void> {
+    const [change] = history.current();
+    let alsoSaved: string[] = [];
+    let overwrittenBy: string | undefined;
+    if (change && isStatic) {
+      const generator = await findGenerator(options.root, change.file, change.before);
+      if (generator) {
+        // The page itself is already written: failing to reach its source is
+        // something to report, never a reason to lose that edit's undo step.
+        const saved = await saveAtSource({
+          root: options.root,
+          absFile: change.file,
+          before: change.before,
+          after: change.after,
+          generator,
+          minContext: label.endsWith(" slide") ? 160 : undefined,
+        }).catch(() => []);
+        alsoSaved = saved.map(relativeToRoot);
+        if (saved.length === 0) overwrittenBy = generator.name;
+      }
+    }
+    const file = change ? relativeToRoot(change.file) : undefined;
+    history.commit(label);
+    log(`wrote ${[file, ...alsoSaved].join(", ")}`);
+    const depth = history.depth();
+    send(ws, {
+      type: "write-result",
+      requestId,
+      ok: true,
+      file,
+      alsoSaved: alsoSaved.length > 0 ? alsoSaved : undefined,
+      overwrittenBy,
+      undoDepth: depth.undo,
+      redoDepth: depth.redo,
+    });
   }
 
   function send(ws: WebSocket, message: ServerMessage): void {

@@ -3,8 +3,24 @@ export function normalizeText(s: string): string {
   return s.replace(/\s+/g, " ").trim();
 }
 
+/** Everything but whitespace: for comparing text a page script re-wrapped. */
+export function withoutSpaces(s: string): string {
+  return s.replace(/\s+/g, "");
+}
+
 export function escapeHtmlText(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    // Spelled out: a raw no-break space is invisible in an editor, and one
+    // that got in by accident looks exactly like a line that refuses to wrap.
+    .replace(/\u00a0/g, "&nbsp;");
+}
+
+/** Writes new text with the line endings the file already uses. */
+export function matchLineEndings(text: string, source: string): string {
+  return source.includes("\r\n") ? text.replace(/\r?\n/g, "\r\n") : text;
 }
 
 /** For values placed inside a double-quoted HTML attribute. */

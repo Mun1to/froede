@@ -1,26 +1,36 @@
 import { promises as fs } from "node:fs";
 import { parse } from "parse5";
+import { sameCssValue } from "../cssValue.js";
 import { FroedeError } from "../errors.js";
 import { resolveInsideRoot } from "../fsGuard.js";
 import { writeTracked } from "../history.js";
-import { deleteRangeOnItsLine, escapeHtmlAttr, escapeHtmlText, normalizeText, spliceKeepingPadding } from "../text.js";
-import { parseStyleAttr, serializeStyleAttr } from "../styleAttr.js";
+import type { ContentToken } from "froede-protocol";
+import {
+  deleteRangeOnItsLine,
+  escapeHtmlAttr,
+  escapeHtmlText,
+  matchLineEndings,
+  normalizeText,
+  spliceKeepingPadding,
+} from "../text.js";
+import { parseStyleAttr, patchStyleAttr } from "../styleAttr.js";
 
 interface AttrLocation {
   startOffset: number;
   endOffset: number;
 }
 
-interface Parse5Node {
+export interface Parse5Node {
   nodeName: string;
   tagName?: string;
   value?: string;
-  attrs?: { name: string; value: string }[];
+  attrs?: { name: string; value: string; prefix?: string }[];
   childNodes?: Parse5Node[];
   sourceCodeLocation?: {
     startOffset: number;
     endOffset: number;
     startTag?: { startOffset: number; endOffset: number; attrs?: Record<string, AttrLocation> };
+    endTag?: { startOffset: number; endOffset: number };
   } | null;
 }
 
@@ -28,37 +38,69 @@ function isElement(node: Parse5Node): boolean {
   return typeof node.tagName === "string";
 }
 
-function elementChildren(node: Parse5Node): Parse5Node[] {
+export function elementChildren(node: Parse5Node): Parse5Node[] {
   return (node.childNodes ?? []).filter(isElement);
 }
 
-/** Maps a URL pathname to a relative .html file path. */
-export function urlPathToFile(urlPath: string): string {
+/**
+ * The .html file behind a URL pathname, as a path relative to `root` plus its
+ * checked absolute path. Servers that hide the extension (`npx serve` does it
+ * by default) ask for `/about`, so that also finds about.html.
+ */
+export async function locatePage(
+  root: string,
+  urlPath: string,
+): Promise<{ absFile: string; relFile: string }> {
   const clean = decodeURIComponent(urlPath.split("?")[0]!.split("#")[0]!);
-  let rel = clean.replace(/^\/+/, "");
-  if (rel === "" || rel.endsWith("/")) rel += "index.html";
-  if (!/\.html?$/i.test(rel)) {
-    throw new FroedeError(
-      "static target only supports .html pages (got " + rel + ")",
-    );
+  const rel = clean.replace(/^\/+/, "");
+  let candidates = [rel];
+  if (rel === "" || rel.endsWith("/")) candidates = [rel + "index.html"];
+  else if (!/\.html?$/i.test(rel)) {
+    if (/\.\w+$/.test(rel)) {
+      throw new FroedeError("static target only supports .html pages (got " + rel + ")");
+    }
+    candidates = [`${rel}.html`, `${rel}/index.html`];
   }
-  return rel;
+  let failure: unknown;
+  for (const relFile of candidates) {
+    try {
+      return { absFile: await resolveInsideRoot(root, relFile), relFile };
+    } catch (err) {
+      failure ??= err;
+    }
+  }
+  throw failure;
 }
 
-interface LocatedStaticElement {
+export interface LocatedStaticElement {
   absFile: string;
   relFile: string;
   source: string;
+  /** The <html> element of the whole page. */
+  page: Parse5Node;
   node: Parse5Node;
 }
 
-async function locateStaticElement(
+/** What `textContent` would return in the browser. */
+export function textOf(node: Parse5Node): string {
+  if (node.nodeName === "#text") return node.value ?? "";
+  return (node.childNodes ?? []).map(textOf).join("");
+}
+
+/** Every descendant, in document order, without the node itself. */
+export function* descendants(node: Parse5Node): Generator<Parse5Node> {
+  for (const child of node.childNodes ?? []) {
+    yield child;
+    yield* descendants(child);
+  }
+}
+
+export async function locateStaticElement(
   root: string,
   urlPath: string,
   domPath: number[],
 ): Promise<LocatedStaticElement> {
-  const relFile = urlPathToFile(urlPath);
-  const absFile = await resolveInsideRoot(root, relFile);
+  const { absFile, relFile } = await locatePage(root, urlPath);
   const source = await fs.readFile(absFile, "utf8");
 
   const document = parse(source, { sourceCodeLocationInfo: true }) as unknown as Parse5Node;
@@ -78,7 +120,7 @@ async function locateStaticElement(
     }
     node = next;
   }
-  return { absFile, relFile, source, node };
+  return { absFile, relFile, source, page: htmlEl, node };
 }
 
 export async function applyStaticTextEdit(options: {
@@ -117,8 +159,76 @@ export async function applyStaticTextEdit(options: {
     source,
     loc.startOffset,
     loc.endOffset,
-    escapeHtmlText(options.newText),
+    matchLineEndings(escapeHtmlText(options.newText), source),
   );
+  await writeTracked(absFile, source, updated);
+  return { file: relFile };
+}
+
+/**
+ * Rewrites the inside of an element that mixes text and inline tags. Tags are
+ * copied byte for byte from the file and so is every text the user left
+ * alone; only the pieces that changed are written anew.
+ */
+export async function applyStaticContentEdit(options: {
+  root: string;
+  urlPath: string;
+  domPath: number[];
+  previousText: string;
+  nodeCount: number;
+  tokens: ContentToken[];
+}): Promise<{ file: string }> {
+  const { absFile, relFile, source, node } = await locateStaticElement(
+    options.root,
+    options.urlPath,
+    options.domPath,
+  );
+  const loc = node.sourceCodeLocation;
+  if (!loc?.startTag) throw new FroedeError("element has no source location");
+
+  const all = [...descendants(node)];
+  const nodes = all.filter((n) => n.nodeName !== "#text");
+  const texts = all.filter((n) => n.nodeName === "#text");
+  if (
+    nodes.length !== options.nodeCount ||
+    normalizeText(textOf(node)) !== normalizeText(options.previousText)
+  ) {
+    throw new FroedeError(
+      "text mismatch - the source file changed underneath, reload the page and retry",
+    );
+  }
+
+  const unmatched = "could not match the edited text to the file - reload the page and retry";
+  const used = new Set<number>();
+  const stack: number[] = [];
+  let inner = "";
+  for (const token of options.tokens) {
+    if ("text" in token) {
+      const kept = token.keep === undefined ? undefined : texts[token.keep];
+      const keptLoc = kept?.sourceCodeLocation;
+      if (token.keep !== undefined && !keptLoc) throw new FroedeError(unmatched);
+      if (keptLoc && normalizeText(kept?.value ?? "") === normalizeText(token.text)) {
+        inner += source.slice(keptLoc.startOffset, keptLoc.endOffset);
+      } else {
+        inner += matchLineEndings(escapeHtmlText(token.text), source);
+      }
+    } else if ("open" in token) {
+      const opened = nodes[token.open]?.sourceCodeLocation;
+      if (!opened || used.has(token.open)) throw new FroedeError(unmatched);
+      used.add(token.open);
+      stack.push(token.open);
+      const tag = opened.startTag ?? opened; // comments have no tags of their own
+      inner += source.slice(tag.startOffset, tag.endOffset);
+    } else {
+      if (stack.pop() !== token.close) throw new FroedeError(unmatched);
+      const end = nodes[token.close]?.sourceCodeLocation?.endTag;
+      if (end) inner += source.slice(end.startOffset, end.endOffset);
+    }
+  }
+  if (stack.length > 0) throw new FroedeError(unmatched);
+
+  const innerEnd = loc.endTag?.startOffset ?? loc.endOffset;
+  const updated = source.slice(0, loc.startTag.endOffset) + inner + source.slice(innerEnd);
   await writeTracked(absFile, source, updated);
   return { file: relFile };
 }
@@ -151,21 +261,19 @@ export async function applyStaticStyleEdit(options: {
   if (!startTag) throw new FroedeError("element has no source location");
 
   const styleAttrLoc = startTag.attrs?.style;
-  const existing = styleAttrLoc
-    ? parseStyleAttr((node.attrs ?? []).find((a) => a.name === "style")?.value ?? "")
-    : {};
+  const currentStyle = (node.attrs ?? []).find((a) => a.name === "style")?.value ?? "";
+  const existing = styleAttrLoc ? parseStyleAttr(currentStyle) : {};
 
   for (const key of Object.keys(options.style)) {
     const expected = options.previousStyle?.[key] ?? "";
-    if ((existing[key] ?? "") !== expected) {
+    if (!sameCssValue(key, existing[key] ?? "", expected)) {
       throw new FroedeError(
         "style mismatch - the source file changed underneath, reload the page and retry",
       );
     }
   }
 
-  const merged = { ...existing, ...options.style };
-  const attrText = `style="${escapeHtmlAttr(serializeStyleAttr(merged))}"`;
+  const attrText = `style="${escapeHtmlAttr(patchStyleAttr(currentStyle, options.style))}"`;
 
   const updated = styleAttrLoc
     ? source.slice(0, styleAttrLoc.startOffset) + attrText + source.slice(styleAttrLoc.endOffset)

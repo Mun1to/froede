@@ -5,7 +5,15 @@ import { z } from "zod";
  * Extension and companion are distributed separately, so both sides
  * check it during the ping handshake and fail loudly on mismatch.
  */
-export const PROTOCOL_VERSION = 1;
+export const PROTOCOL_VERSION = 2;
+
+/**
+ * Oldest client this companion still understands. v2 only ADDS messages
+ * (slide operations, rich text, page info) and an optional style property, so
+ * a v1 extension keeps working against a v2 companion: the pong echoes the
+ * version the client speaks instead of failing a pairing that is fine.
+ */
+export const MIN_PROTOCOL_VERSION = 1;
 
 /** Where an edit should land, resolved by the content script at click time. */
 export const EditTarget = z.discriminatedUnion("kind", [
@@ -86,6 +94,16 @@ const FONT_WEIGHT = /^(normal|bold|[1-9]00)$/;
 // negative) px offsets so it splices into a source file as safely as every
 // other value here - no arbitrary transform functions get through.
 const TRANSLATE = /^translate\(-?\d+(\.\d+)?px,\s*-?\d+(\.\d+)?px\)$/;
+// The standalone `translate` property, which is what drag-to-move writes since
+// v2: it adds up with whatever `transform` the page already has (an entrance
+// animation, a centring `translate(-50%, -50%)`) instead of replacing it.
+// Each axis is a px or % length, or `calc(<percent> +/- <px>)`, nothing else.
+const TRANSLATE_AXIS =
+  "(?:-?\\d+(?:\\.\\d+)?(?:px|%)|calc\\(-?\\d+(?:\\.\\d+)?% [+-] \\d+(?:\\.\\d+)?px\\))";
+const TRANSLATE_PROPERTY = new RegExp(`^${TRANSLATE_AXIS} ${TRANSLATE_AXIS}$`);
+// `transform`/`translate` do nothing on an inline box, so moving a standalone
+// link or badge needs this one display value alongside. No other is accepted.
+const DISPLAY = /^inline-block$/;
 
 export const StyleEdits = z
   .object({
@@ -106,6 +124,8 @@ export const StyleEdits = z
     padding: z.string().regex(PX_ONLY).optional(),
     margin: z.string().regex(PX_ONLY).optional(),
     transform: z.string().regex(TRANSLATE).optional(),
+    translate: z.string().regex(TRANSLATE_PROPERTY).optional(),
+    display: z.string().regex(DISPLAY).optional(),
   })
   .strict()
   .refine((obj) => Object.keys(obj).length > 0, "at least one style property required");
@@ -168,6 +188,87 @@ export const DeleteElementRequest = z.object({
 export type DeleteElementRequest = z.infer<typeof DeleteElementRequest>;
 
 /**
+ * Text with inline elements inside (`Ship it <b>today</b>, not later`). The
+ * client describes the edited content as a flat run of tokens that refer to
+ * the ORIGINAL nodes by position, never as markup: the companion copies every
+ * tag verbatim from the source file, so this message can move, keep or drop
+ * existing inline elements but cannot introduce one.
+ *
+ * Nodes are the element's descendant elements and comments, in document
+ * order; texts are its descendant text nodes, also in document order.
+ */
+export const ContentToken = z.union([
+  z
+    .object({
+      text: z.string().max(50_000),
+      /** Set when this text node was left alone: its source bytes are reused. */
+      keep: z.number().int().min(0).max(2_000).optional(),
+    })
+    .strict(),
+  z.object({ open: z.number().int().min(0).max(2_000) }).strict(),
+  z.object({ close: z.number().int().min(0).max(2_000) }).strict(),
+]);
+export type ContentToken = z.infer<typeof ContentToken>;
+
+export const WriteContentRequest = z.object({
+  type: z.literal("write-content"),
+  requestId: z.string().min(1).max(100),
+  target: EditTarget,
+  /** Whole text of the element before the edit: same drift guard as write-text. */
+  previousText: z.string().max(50_000),
+  /** How many descendant elements and comments the client saw. */
+  nodeCount: z.number().int().min(0).max(2_000),
+  tokens: z.array(ContentToken).min(1).max(5_000),
+});
+export type WriteContentRequest = z.infer<typeof WriteContentRequest>;
+
+/**
+ * Reorder, duplicate or delete one slide of a static HTML deck. Slides are
+ * sibling elements, so they are addressed as positions inside their common
+ * parent.
+ */
+export const SlideOpRequest = z.object({
+  type: z.literal("slide-op"),
+  requestId: z.string().min(1).max(100),
+  op: z.enum(["move", "duplicate", "delete"]),
+  /** location.pathname of the deck. */
+  urlPath: z.string().min(1).max(2000),
+  /** Path from <html> to the element that holds every slide. */
+  containerPath: z.array(z.number().int().min(0)).max(64),
+  /** Child-element index of every slide inside that container, in order. */
+  slides: z.array(z.number().int().min(0)).min(1).max(1_000),
+  /** Which of them this is about (position in `slides`, not a child index). */
+  index: z.number().int().min(0),
+  /** Where it should end up (position in `slides`). Only for "move". */
+  to: z.number().int().min(0).optional(),
+  /**
+   * Class that shows a slide (`active`, `on`, ...). Many decks hard-code it on
+   * the first one and then count from 0, so it has to stay on whichever slide
+   * comes first or the deck would open on two slides at once.
+   */
+  activeClass: z.string().regex(/^[\w-]{1,100}$/).optional(),
+  /**
+   * What the client believes that slide is. Positions are all a page rebuilt
+   * behind the tab's back would share with the one on screen, so without this
+   * a stale tab could delete a different slide than the one it shows.
+   */
+  expect: z.object({
+    tag: z.string().min(1).max(64),
+    id: z.string().max(500),
+    heading: z.string().max(2_000),
+  }),
+});
+export type SlideOpRequest = z.infer<typeof SlideOpRequest>;
+
+/** Asks what is known about the file behind a page, before editing it. */
+export const PageInfoRequest = z.object({
+  type: z.literal("page-info"),
+  requestId: z.string().min(1).max(100),
+  urlPath: z.string().min(1).max(2000),
+});
+export type PageInfoRequest = z.infer<typeof PageInfoRequest>;
+
+/**
  * Undo/redo of froede's own edits. The stack lives in the companion, the only
  * piece that writes files, so reverting restores the exact previous bytes
  * instead of a reconstruction. One entry is one user action.
@@ -191,6 +292,9 @@ export const ClientMessage = z
     WriteStyleRequest,
     WriteAttrRequest,
     DeleteElementRequest,
+    WriteContentRequest,
+    SlideOpRequest,
+    PageInfoRequest,
     UndoRequest,
     RedoRequest,
   ])
@@ -224,10 +328,38 @@ export interface WriteResultResponse {
   ok: boolean;
   /** Relative path of the file that was written (when ok). */
   file?: string;
+  /** Source files of a generated page where the same edit was also saved. */
+  alsoSaved?: string[];
+  /**
+   * The script that generates `file`, when the edit could NOT be saved at its
+   * source too: the next run of that script will overwrite it.
+   */
+  overwrittenBy?: string;
   error?: string;
   /** Steps available in each direction, so the overlay can show them. */
   undoDepth?: number;
   redoDepth?: number;
 }
 
-export type ServerMessage = PongResponse | WriteResultResponse;
+export interface PageInfoResponse {
+  type: "page-info";
+  requestId: string;
+  ok: boolean;
+  error?: string;
+  /** Relative path of the file behind the page. */
+  file?: string;
+  /** Name of the script or tool that writes this file, when there is one. */
+  generatedBy?: string;
+  /** True when that script was found, so edits can be saved at the source. */
+  sourceReachable?: boolean;
+  /**
+   * When the script sits just outside the project root: the folder to start
+   * froede in to reach it (its name, never a full path), and its --site.
+   */
+  startIn?: string;
+  site?: string;
+  undoDepth?: number;
+  redoDepth?: number;
+}
+
+export type ServerMessage = PongResponse | WriteResultResponse | PageInfoResponse;

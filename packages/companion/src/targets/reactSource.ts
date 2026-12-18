@@ -2,6 +2,8 @@ import { promises as fs } from "node:fs";
 import path from "node:path";
 import { parse } from "@babel/parser";
 import MagicString from "magic-string";
+import type { ContentToken } from "froede-protocol";
+import { sameCssValue } from "../cssValue.js";
 import { FroedeError } from "../errors.js";
 import { resolveInsideRoot } from "../fsGuard.js";
 import { writeTracked } from "../history.js";
@@ -281,9 +283,154 @@ export async function applyReactTextEdit(options: {
       `{${indexVar} === ${options.onlyInstance} ? ${updated} : ${original}}`,
     );
   } else {
-    s.overwrite(textNode.start, textNode.end, toJsxText(options.newText.trim()));
+    const raw = source.slice(textNode.start, textNode.end);
+    const lead = raw.match(/^\s*/)![0];
+    const trail = raw.match(/\s*$/)![0];
+    s.overwrite(
+      textNode.start,
+      textNode.end,
+      // The indentation of a multi-line element is layout, not text.
+      lead + toJsxText(options.newText.trim()) + trail,
+    );
   }
   return writeResult(options.root, absFile, source, s.toString());
+}
+
+/** What React renders for a JSXText: lines trimmed and joined, blanks dropped. */
+function renderedJsxText(value: string): string {
+  const lines = value.split(/\r\n|\n|\r/);
+  return lines
+    .map((line, i) => {
+      let out = line.replace(/\t/g, " ");
+      if (i > 0) out = out.replace(/^ +/, "");
+      if (i < lines.length - 1) out = out.replace(/ +$/, "");
+      return out;
+    })
+    .filter((line) => line !== "")
+    .join(" ");
+}
+
+/** Text for a spot between tags, where a space at a line end would vanish. */
+function toInlineJsxText(text: string): string {
+  const flat = text.replace(/\s+/g, " ");
+  return /[{}<>]/.test(flat) ? "{" + JSON.stringify(flat) + "}" : flat;
+}
+
+/**
+ * The React counterpart of applyStaticContentEdit: text with inline host
+ * elements inside (`Ship it <b>today</b>`). Only plain text and lowercase
+ * tags qualify. An {expression} or a component in there means the text on
+ * screen is not the text in the file, so it is refused.
+ */
+export async function applyReactContentEdit(options: {
+  root: string;
+  file: string;
+  line: number;
+  column: number;
+  previousText: string;
+  nodeCount: number;
+  tokens: ContentToken[];
+}): Promise<{ file: string }> {
+  const { absFile, source, ast } = await parseProjectFile(options.root, options.file);
+  const element = findElementAt(ast, options.line, options.column);
+
+  interface Piece {
+    start: number;
+    end: number;
+    value: string;
+  }
+  const nodes: AstNode[] = [];
+  // Consecutive text children render as separate DOM nodes but read as one
+  // run, so runs are what both sides count.
+  const texts: Piece[] = [];
+  let rendered = "";
+  const visit = (parent: AstNode): void => {
+    let open: Piece | null = null;
+    for (const child of (parent.children as AstNode[] | undefined) ?? []) {
+      const start = child.start as number;
+      const end = child.end as number;
+      const expression = child.expression as AstNode | undefined;
+      let value: string | null = null;
+      if (child.type === "JSXText") value = renderedJsxText(String(child.value ?? ""));
+      else if (child.type === "JSXExpressionContainer") {
+        if (expression?.type === "StringLiteral") value = String(expression.value);
+        else if (expression?.type === "JSXEmptyExpression") value = "";
+      }
+      if (value !== null) {
+        if (value === "" && !open) continue;
+        if (!open) texts.push((open = { start, end, value }));
+        else {
+          open.end = end;
+          open.value += value;
+        }
+        rendered += value;
+        continue;
+      }
+      open = null;
+      const name = (child.openingElement as AstNode | undefined)?.name as AstNode | undefined;
+      if (child.type !== "JSXElement" || !/^[a-z]/.test(String(name?.name ?? ""))) {
+        throw new FroedeError(
+          "this text has a component or an {expression} inside - edit it by hand for now",
+        );
+      }
+      nodes.push(child);
+      visit(child);
+    }
+  };
+  visit(element);
+  if (
+    nodes.length !== options.nodeCount ||
+    normalizeText(rendered) !== normalizeText(options.previousText)
+  ) {
+    throw new FroedeError(
+      "text mismatch - the source file changed underneath, reload the page and retry",
+    );
+  }
+
+  const unmatched = "could not match the edited text to the file - reload the page and retry";
+  const opening = element.openingElement as AstNode;
+  const closing = element.closingElement as AstNode | null | undefined;
+  if (!closing) throw new FroedeError(unmatched);
+  const innerStart = opening.end as number;
+  const innerEnd = closing.start as number;
+  const used = new Set<number>();
+  const stack: number[] = [];
+  let inner = "";
+  for (const token of options.tokens) {
+    if ("text" in token) {
+      const kept = token.keep === undefined ? undefined : texts[token.keep];
+      if (token.keep !== undefined && !kept) throw new FroedeError(unmatched);
+      inner +=
+        kept && normalizeText(kept.value) === normalizeText(token.text)
+          ? source.slice(kept.start, kept.end)
+          : toInlineJsxText(token.text);
+    } else if ("open" in token) {
+      const node = nodes[token.open];
+      if (!node || used.has(token.open)) throw new FroedeError(unmatched);
+      used.add(token.open);
+      stack.push(token.open);
+      const tag = node.openingElement as AstNode;
+      inner += source.slice(tag.start as number, tag.end as number);
+    } else {
+      if (stack.pop() !== token.close) throw new FroedeError(unmatched);
+      const tag = nodes[token.close]?.closingElement as AstNode | null | undefined;
+      if (tag) inner += source.slice(tag.start as number, tag.end as number);
+    }
+  }
+  if (stack.length > 0) throw new FroedeError(unmatched);
+
+  // Indentation around the whole content is layout and stays as it was.
+  const original = source.slice(innerStart, innerEnd);
+  const lead = original.match(/^\s*\n\s*/)?.[0] ?? "";
+  const trail = original.match(/\s*\n\s*$/)?.[0] ?? "";
+  if (lead) inner = lead + inner.trimStart();
+  if (trail) inner = inner.trimEnd() + trail;
+  return writeResult(
+    options.root,
+    absFile,
+    source,
+    source.slice(0, innerStart) + inner + source.slice(innerEnd),
+  );
 }
 
 /** Reads an ObjectProperty's key name, whether it's an Identifier or a StringLiteral key. */
@@ -335,6 +482,10 @@ export async function applyReactStyleEdit(options: {
     const prop = findProp(key);
     if (!prop) return "";
     const val = prop.value as AstNode;
+    // `fontSize: 16` is how people write it by hand; React reads it as 16px.
+    if (val.type === "NumericLiteral" && typeof val.value === "number") {
+      return key === "fontWeight" ? String(val.value) : `${val.value}px`;
+    }
     if (val.type !== "StringLiteral" || typeof val.value !== "string") {
       throw new FroedeError(`style.${key} is not a plain string literal - edit it by hand for now`);
     }
@@ -344,7 +495,7 @@ export async function applyReactStyleEdit(options: {
   // Verify every key before writing anything (all-or-nothing).
   for (const key of Object.keys(options.style)) {
     const expected = options.previousStyle?.[key] ?? "";
-    if (currentValueOf(key) !== expected) {
+    if (!sameCssValue(key, currentValueOf(key), expected)) {
       throw new FroedeError(
         "style mismatch - the source file changed underneath, reload the page and retry",
       );

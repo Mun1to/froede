@@ -1,0 +1,277 @@
+import { promises as fs } from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { resolveInsideRoot } from "./fsGuard.js";
+import { writeTracked } from "./history.js";
+
+/**
+ * Generated pages. A deck (or any page) built by a script looks like a normal
+ * file, and editing it works right up to the next build, which silently throws
+ * the edits away. This module answers two questions: which script writes this
+ * file, and can the same edit be saved where the page comes from.
+ *
+ * Everything written here stays inside the project root, like every other
+ * write. Looking for the script may read one level above it (see nearby), only
+ * to be able to warn, and only its file name ever leaves this process.
+ */
+
+const SCRIPT = /\.(?:mjs|cjs|js|mts|ts|py|rb|sh|ps1)$/i;
+const SOURCE = /\.(?:html?|xhtml|svg|md|mdx|njk|nunjucks|ejs|hbs|handlebars|mustache|liquid|pug|jinja2?|j2|tmpl|tpl|txt|mjs|cjs|js|mts|ts|py|rb)$/i;
+const CODE = /\.(?:mjs|cjs|js|mts|ts|py|rb)$/i;
+const SKIP_DIR = /^(?:node_modules|bower_components|vendor|\..*)$/i;
+const MAX_FILE_BYTES = 1024 * 1024;
+const MAX_DIRS = 600;
+const MAX_FILES = 1_500;
+
+export interface Generator {
+  /** What to call it: `build.mjs`, or the tool a <meta name="generator"> names. */
+  name: string;
+  /** Absolute path, when the script itself is inside the project root. */
+  script: string | null;
+  /** The script was found next to the project root: starting there reaches it. */
+  startIn?: string;
+}
+
+/** Breadth first, so what sits near the top is found before any cap is hit. */
+async function listFiles(root: string, wanted: RegExp, maxDepth: number): Promise<string[]> {
+  const found: string[] = [];
+  let level = [root];
+  let dirs = 0;
+  for (let depth = 0; depth <= maxDepth && level.length > 0; depth++) {
+    const next: string[] = [];
+    for (const dir of level) {
+      if (dirs++ >= MAX_DIRS || found.length >= MAX_FILES) return found;
+      let entries;
+      try {
+        entries = await fs.readdir(dir, { withFileTypes: true });
+      } catch {
+        continue;
+      }
+      for (const entry of entries) {
+        const full = path.join(dir, entry.name);
+        if (entry.isDirectory()) {
+          if (!SKIP_DIR.test(entry.name)) next.push(full);
+        } else if (entry.isFile() && wanted.test(entry.name)) {
+          found.push(full);
+        }
+      }
+    }
+    level = next;
+  }
+  return found;
+}
+
+async function readSmall(file: string): Promise<string | null> {
+  try {
+    if ((await fs.stat(file)).size > MAX_FILE_BYTES) return null;
+    return await fs.readFile(file, "utf8");
+  } catch {
+    return null;
+  }
+}
+
+const WRITE_CALL =
+  /(?:\bwriteFile(?:Sync)?|\boutputFile(?:Sync)?|\bcreateWriteStream|\bBun\.write|\bDeno\.writeTextFile(?:Sync)?|\bFile\.write|\bopen)\s*\(\s*([^,)]*(?:\([^)]*\)[^,)]*)*)/g;
+const PY_WRITE = /([\w.]+|\([^()]*\))\.write_text\s*\(/g;
+
+/** Does this literal name our file, as far as its own path goes? */
+function namesFile(expression: string, absFile: string, needFolder: boolean): boolean {
+  const target = absFile.split(path.sep).join("/").toLowerCase();
+  const name = path.basename(absFile).toLowerCase();
+  const folder = path.basename(path.dirname(absFile)).toLowerCase();
+  if (needFolder && !expression.toLowerCase().includes(folder)) return false;
+  for (const [, , literal] of expression.matchAll(/(["'`])((?:(?!\1).)*)\1/g)) {
+    const clean = literal!
+      .toLowerCase()
+      .replaceAll("\\", "/")
+      .replace(/\$\{[^}]*\}/g, "")
+      .replace(/^(?:\.{0,2}\/)+/, "");
+    if (clean.endsWith(name) && (clean === name || target.endsWith("/" + clean) || target === clean)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a script writes our file: a write call whose first argument spells
+ * the path, or is a variable that was assigned it. Merely mentioning
+ * `index.html` is not enough, every dev server does that. A script outside the
+ * project root has to spell the folder as well (`needFolder`): it may well
+ * write an index.html of its own.
+ */
+function writesFile(code: string, absFile: string, needFolder = false): boolean {
+  if (!code.toLowerCase().includes(path.basename(absFile).toLowerCase())) return false;
+  const targets = [
+    ...[...code.matchAll(WRITE_CALL)].map((m) => m[1]!),
+    ...[...code.matchAll(PY_WRITE)].map((m) => m[1]!),
+  ];
+  return targets.some((expression) => {
+    if (namesFile(expression, absFile, needFolder)) return true;
+    const variable = expression.trim().match(/^[A-Za-z_$][\w$]*$/)?.[0];
+    if (!variable) return false;
+    const name = variable.replace(/\$/g, "\\$");
+    const assigned = new RegExp(`(?:^|[^\\w$.])${name}\\s*(?::[^=\\n]+)?=(?!=)([^\\n;]*)`, "g");
+    return [...code.matchAll(assigned)].some((m) => namesFile(m[1]!, absFile, needFolder));
+  });
+}
+
+/** Names left by the page itself: a generator meta, or a "generated by" note. */
+function markedGenerator(html: string): string | null {
+  const meta = html.match(/<meta\b[^>]*\bname\s*=\s*["']?generator\b[^>]*>/i)?.[0];
+  const tool = meta?.match(/\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i);
+  if (tool) return (tool[1] ?? tool[2] ?? "").trim().slice(0, 80) || null;
+  for (const [comment] of html.matchAll(/<!--[\s\S]*?-->/g)) {
+    const note = comment.match(
+      /\b(?:(?:auto-?)?generated|built|created|generad[oa]|cread[oa]|hech[oa])\s+(?:automatically\s+|autom[aá]ticamente\s+)?(?:by|from|with|por|con|desde)\s+["'`]?([\w./-]+\.(?:mjs|cjs|js|mts|ts|py|rb|sh|ps1))\b/i,
+    );
+    if (note) return path.posix.basename(note[1]!);
+  }
+  return null;
+}
+
+async function writerAmong(
+  scripts: string[],
+  absFile: string,
+  needFolder = false,
+): Promise<string | null> {
+  for (const script of scripts) {
+    const code = await readSmall(script);
+    if (code && writesFile(code, absFile, needFolder)) return script;
+  }
+  return null;
+}
+
+const OUTPUT_DIR = /^(?:public|dist|build|out|output|site|_site|docs|www|html)$/i;
+
+/**
+ * Scripts just outside the root that could be the ones writing its pages.
+ * Not the whole neighbourhood, which may be a home folder or somebody's other
+ * projects: only when the root is plainly a part of something bigger (an
+ * output folder, a folder of a repo), or the neighbour carries its name, as in
+ * `talk` and `talk-sources`.
+ */
+async function nearby(root: string): Promise<string[]> {
+  const parent = path.dirname(root);
+  if (parent === root || path.dirname(parent) === parent || parent === os.homedir()) return [];
+  let entries;
+  try {
+    entries = await fs.readdir(parent, { withFileTypes: true });
+  } catch {
+    return [];
+  }
+  const names = new Set(entries.map((e) => e.name));
+  const own = path.basename(root);
+  const isPart = ["package.json", ".git", "pyproject.toml"].some((n) => names.has(n));
+  if (isPart || OUTPUT_DIR.test(own)) {
+    return (await listFiles(parent, SCRIPT, 2)).filter((f) => path.relative(root, f).startsWith(".."));
+  }
+  const found: string[] = [];
+  for (const entry of entries) {
+    if (!entry.isDirectory() || entry.name === own) continue;
+    const [short, long] = [own, entry.name].sort((a, b) => a.length - b.length);
+    if (short!.length < 3 || !long!.toLowerCase().startsWith(short!.toLowerCase())) continue;
+    found.push(...(await listFiles(path.join(parent, entry.name), SCRIPT, 1)));
+  }
+  return found;
+}
+
+const CACHE_MS = 60_000;
+const cache = new Map<string, { at: number; value: Generator | null }>();
+
+/** The script or tool behind a page, or null when it looks hand-written. */
+export async function findGenerator(
+  root: string,
+  absFile: string,
+  html: string,
+): Promise<Generator | null> {
+  const hit = cache.get(absFile);
+  if (hit && Date.now() - hit.at < CACHE_MS) return hit.value;
+  let value: Generator | null = null;
+  const script = await writerAmong(await listFiles(root, SCRIPT, 4), absFile);
+  if (script) value = { name: path.basename(script), script };
+  else {
+    const outside = await writerAmong(await nearby(root), absFile, true);
+    if (outside) {
+      value = { name: path.basename(outside), script: null, startIn: path.dirname(root) };
+    }
+  }
+  if (!value) {
+    const name = markedGenerator(html);
+    if (name) value = { name, script: null };
+  }
+  cache.set(absFile, { at: Date.now(), value });
+  return value;
+}
+
+/** Start and end of the stretch that differs between two texts. */
+function changedRange(before: string, after: string): { from: number; to: number; end: number } {
+  const max = Math.min(before.length, after.length);
+  let from = 0;
+  while (from < max && before[from] === after[from]) from++;
+  let tail = 0;
+  while (tail < max - from && before[before.length - 1 - tail] === after[after.length - 1 - tail]) {
+    tail++;
+  }
+  return { from, to: before.length - tail, end: after.length - tail };
+}
+
+/** How much untouched text must surround the edit for a match to count. */
+const CONTEXTS = [600, 300, 160, 90, 50, 28];
+
+/**
+ * Repeats an edit in the file the page is built from. The edit is located by
+ * the text around it: the widest stretch that appears in the generator's
+ * folder decides, and it has to appear exactly once. Two places that look the
+ * same is a guess, and a guess could rewrite the wrong slide.
+ *
+ * `minContext` is raised for slide operations, where a removed slide would
+ * otherwise "match" the one file that contains nothing but that slide and
+ * empty it.
+ */
+export async function saveAtSource(options: {
+  root: string;
+  absFile: string;
+  before: string;
+  after: string;
+  generator: Generator;
+  minContext?: number;
+}): Promise<string[]> {
+  const { absFile, before, after, generator } = options;
+  if (!generator.script) return [];
+  const folder = path.dirname(generator.script);
+  const candidates: Array<{ file: string; text: string }> = [];
+  for (const file of await listFiles(folder, SOURCE, 3)) {
+    if (path.relative(file, absFile) === "") continue;
+    const text = await readSmall(file);
+    if (text) candidates.push({ file, text });
+  }
+
+  const { from, to, end } = changedRange(before, after);
+  for (const size of CONTEXTS) {
+    if (size < (options.minContext ?? 0)) break;
+    const left = before.slice(Math.max(0, from - size), from);
+    const right = before.slice(to, to + size);
+    const eolOf = (text: string) => (s: string) =>
+      text.includes("\r\n") ? s.replace(/\r?\n/g, "\r\n") : s.replace(/\r\n/g, "\n");
+    const hits: Array<{ file: string; text: string; at: number; old: string; new: string }> = [];
+    for (const { file, text } of candidates) {
+      const eol = eolOf(text);
+      const old = eol(left + before.slice(from, to) + right);
+      for (let at = text.indexOf(old); at !== -1; at = text.indexOf(old, at + 1)) {
+        hits.push({ file, text, at, old, new: eol(left + after.slice(from, end) + right) });
+        if (hits.length > 1) return [];
+      }
+    }
+    const hit = hits[0];
+    if (!hit) continue;
+    // Inside a script the markup lives in a string: a quote, a backtick or a
+    // `${` that HTML does not mind would break the program.
+    if (CODE.test(hit.file) && /["'`\\$\r\n]/.test(after.slice(from, end))) return [];
+    const safe = await resolveInsideRoot(options.root, path.relative(options.root, hit.file));
+    const updated = hit.text.slice(0, hit.at) + hit.new + hit.text.slice(hit.at + hit.old.length);
+    await writeTracked(safe, hit.text, updated);
+    return [safe];
+  }
+  return [];
+}
