@@ -5,11 +5,13 @@
 // via chrome.runtime instead (invisible to the page).
 (() => {
   const DEFAULT_PORT = 4519;
-  const PROTOCOL_VERSION = 1;
+  const PROTOCOL_VERSION = 2;
   const REQUEST_TIMEOUT_MS = 8000;
   // Mirrors the companion's close codes (packages/companion/src/server.ts).
   const CLOSE_EXTENSION_NOT_ALLOWED = 4403;
   const CLOSE_BAD_TOKEN = 4401;
+  const OLD_COMPANION =
+    "the companion running is older than this extension - stop it and start it again with: npx froede@latest";
 
   let ws: WebSocket | null = null;
   let connecting: Promise<WebSocket> | null = null;
@@ -56,6 +58,14 @@
     return { port: Number(stored.port) || DEFAULT_PORT, token: String(stored.token) };
   }
 
+  // Pairing with another companion must not leave edits going to the old one.
+  chrome.storage.onChanged.addListener((changes) => {
+    if (!changes.port && !changes.token) return;
+    ws?.close();
+    ws = null;
+    lastRejection = null;
+  });
+
   // Lazy connect: MV3 may unload this worker at any time, so the socket is
   // (re)opened on demand right before a message needs to go out.
   function connect(): Promise<WebSocket> {
@@ -88,7 +98,14 @@
         lastRejection = null; // a real answer means the pairing is fine
         try {
           const msg = JSON.parse(String(event.data)) as Record<string, unknown>;
-          const id = String(msg.requestId ?? "");
+          let id = String(msg.requestId ?? "");
+          // A companion older than this extension cannot read the new
+          // messages, and answers without saying which one it choked on.
+          if (id === "" && msg.error === "malformed message") {
+            id = [...pending.keys()][0] ?? "";
+            msg.error = OLD_COMPANION;
+            msg.fix = "npx froede@latest";
+          }
           const resolver = pending.get(id);
           if (resolver) {
             pending.delete(id);
@@ -155,135 +172,43 @@
     });
   }
 
+  /** What to send the companion for a message, if it is one of its own. */
+  function payloadFor(message: FroedeRuntimeMessage): Record<string, unknown> | null {
+    switch (message.kind) {
+      case "froede-write":
+        return { ...message, type: "write-text", kind: undefined };
+      case "froede-write-content":
+        return { ...message, type: "write-content", kind: undefined };
+      case "froede-write-style":
+        return { ...message, type: "write-style", kind: undefined };
+      case "froede-write-attr":
+        return { ...message, type: "write-attr", kind: undefined };
+      case "froede-delete":
+        return { ...message, type: "delete-element", kind: undefined };
+      case "froede-slide-op":
+        return { ...message.slide, type: "slide-op" };
+      case "froede-page-info":
+        return { type: "page-info", urlPath: message.urlPath };
+      case "froede-undo":
+        return { type: "undo" };
+      case "froede-redo":
+        return { type: "redo" };
+      default:
+        return null;
+    }
+  }
+
   chrome.runtime.onMessage.addListener(
     (message: FroedeRuntimeMessage, _sender, sendResponse) => {
-      if (message.kind === "froede-write") {
-        (async () => {
-          try {
-            const result = await request({
-              type: "write-text",
-              target: message.target,
-              previousText: message.previousText,
-              newText: message.newText,
-              onlyInstance: message.onlyInstance,
-            });
-            // froede already applied the change to the DOM optimistically
-            // (and reverts on failure), so there's no reload here: reloading a
-            // static page would restart the content script and drop edit mode.
-            const ok = result.ok === true;
-            sendResponse({
-              ok,
-              file: typeof result.file === "string" ? result.file : undefined,
-              error: typeof result.error === "string" ? result.error : undefined,
-            } satisfies FroedeWriteResponse);
-          } catch (err) {
-            sendResponse({
-              ok: false,
-              error: err instanceof Error ? err.message : String(err),
-            } satisfies FroedeWriteResponse);
-          }
-        })();
-        return true;
-      }
-
-      if (message.kind === "froede-write-attr") {
-        (async () => {
-          try {
-            const result = await request({
-              type: "write-attr",
-              target: message.target,
-              name: message.name,
-              previousValue: message.previousValue,
-              newValue: message.newValue,
-              onlyInstance: message.onlyInstance,
-            });
-            const ok = result.ok === true;
-            sendResponse({
-              ok,
-              file: typeof result.file === "string" ? result.file : undefined,
-              error: typeof result.error === "string" ? result.error : undefined,
-            } satisfies FroedeWriteResponse);
-          } catch (err) {
-            sendResponse({
-              ok: false,
-              error: err instanceof Error ? err.message : String(err),
-            } satisfies FroedeWriteResponse);
-          }
-        })();
-        return true;
-      }
-
-      if (message.kind === "froede-write-style") {
-        (async () => {
-          try {
-            const result = await request({
-              type: "write-style",
-              target: message.target,
-              previousStyle: message.previousStyle,
-              style: message.style,
-              onlyInstance: message.onlyInstance,
-            });
-            const ok = result.ok === true;
-            sendResponse({
-              ok,
-              file: typeof result.file === "string" ? result.file : undefined,
-              error: typeof result.error === "string" ? result.error : undefined,
-            } satisfies FroedeWriteResponse);
-          } catch (err) {
-            sendResponse({
-              ok: false,
-              error: err instanceof Error ? err.message : String(err),
-            } satisfies FroedeWriteResponse);
-          }
-        })();
-        return true;
-      }
-
-      if (message.kind === "froede-delete") {
-        (async () => {
-          try {
-            const result = await request({
-              type: "delete-element",
-              target: message.target,
-              previousTag: message.previousTag,
-            });
-            sendResponse({
-              ok: result.ok === true,
-              file: typeof result.file === "string" ? result.file : undefined,
-              error: typeof result.error === "string" ? result.error : undefined,
-            } satisfies FroedeWriteResponse);
-          } catch (err) {
-            sendResponse({
-              ok: false,
-              error: err instanceof Error ? err.message : String(err),
-            } satisfies FroedeWriteResponse);
-          }
-        })();
-        return true;
-      }
-
-      if (message.kind === "froede-undo" || message.kind === "froede-redo") {
-        (async () => {
-          try {
-            const result = await request({
-              type: message.kind === "froede-undo" ? "undo" : "redo",
-            });
-            sendResponse({
-              ok: result.ok === true,
-              file: typeof result.file === "string" ? result.file : undefined,
-              error: typeof result.error === "string" ? result.error : undefined,
-              undoDepth:
-                typeof result.undoDepth === "number" ? result.undoDepth : undefined,
-              redoDepth:
-                typeof result.redoDepth === "number" ? result.redoDepth : undefined,
-            } satisfies FroedeWriteResponse);
-          } catch (err) {
-            sendResponse({
-              ok: false,
-              error: err instanceof Error ? err.message : String(err),
-            } satisfies FroedeWriteResponse);
-          }
-        })();
+      const payload = payloadFor(message);
+      if (payload) {
+        // froede already applied the change to the page (and reverts it on
+        // failure), so nothing is reloaded from here.
+        request(payload).then(
+          ({ type: _type, requestId: _id, ...answer }) => sendResponse(answer),
+          (err: unknown) =>
+            sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
         return true;
       }
 
@@ -305,7 +230,14 @@
             if (result.protocolVersion !== PROTOCOL_VERSION) {
               sendResponse({
                 ok: false,
-                error: `protocol mismatch (extension v${PROTOCOL_VERSION}, companion v${String(result.protocolVersion)}) - update both sides`,
+                error:
+                  Number(result.protocolVersion) < PROTOCOL_VERSION
+                    ? OLD_COMPANION
+                    : `protocol mismatch (extension v${PROTOCOL_VERSION}, companion v${String(result.protocolVersion)}) - update the extension`,
+                fix:
+                  Number(result.protocolVersion) < PROTOCOL_VERSION
+                    ? "npx froede@latest"
+                    : undefined,
               } satisfies FroedeTestResponse);
               return;
             }

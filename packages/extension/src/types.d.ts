@@ -20,8 +20,32 @@ type FroedeStyleEdits = Partial<{
   fontWeight: string;
   padding: string;
   margin: string;
+  maxWidth: string;
+  maxHeight: string;
+  minWidth: string;
+  minHeight: string;
   transform: string;
+  translate: string;
+  display: string;
 }>;
+
+/** Mirrors packages/protocol ContentToken - keep in sync by hand. */
+type FroedeContentToken =
+  | { text: string; keep?: number }
+  | { open: number }
+  | { close: number };
+
+/** Mirrors packages/protocol SlideOpRequest - keep in sync by hand. */
+interface FroedeSlideOp {
+  op: "move" | "duplicate" | "delete";
+  urlPath: string;
+  containerPath: number[];
+  slides: number[];
+  index: number;
+  to?: number;
+  activeClass?: string;
+  expect: { tag: string; id: string; heading: string };
+}
 
 /** Mirrors packages/protocol ATTR_NAMES - keep in sync by hand. */
 type FroedeAttrName = "alt" | "href" | "placeholder" | "src" | "title";
@@ -56,6 +80,15 @@ type FroedeRuntimeMessage =
       target: FroedeEditTarget;
       previousTag: string;
     }
+  | {
+      kind: "froede-write-content";
+      target: FroedeEditTarget;
+      previousText: string;
+      nodeCount: number;
+      tokens: FroedeContentToken[];
+    }
+  | { kind: "froede-slide-op"; slide: FroedeSlideOp }
+  | { kind: "froede-page-info"; urlPath: string }
   | { kind: "froede-undo" }
   | { kind: "froede-redo" }
   | { kind: "froede-test" }
@@ -74,6 +107,10 @@ interface FroedeWriteResponse {
   error?: string;
   /** Ready-to-paste command that would fix the error, when one exists. */
   fix?: string;
+  /** Source files of a generated page where the edit was saved as well. */
+  alsoSaved?: string[];
+  /** Script that will overwrite the edit the next time it runs. */
+  overwrittenBy?: string;
   /** Steps available in each direction, for the overlay's history badge. */
   undoDepth?: number;
   redoDepth?: number;
@@ -85,4 +122,16 @@ interface FroedeTestResponse {
   companionVersion?: string;
   error?: string;
   fix?: string;
+}
+
+interface FroedePageInfo {
+  ok: boolean;
+  error?: string;
+  file?: string;
+  generatedBy?: string;
+  sourceReachable?: boolean;
+  startIn?: string;
+  site?: string;
+  undoDepth?: number;
+  redoDepth?: number;
 }
