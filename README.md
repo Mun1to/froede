@@ -66,6 +66,23 @@ Browser (Chrome/Edge)                     Your machine
 </tr>
 </table>
 
+## Presentations
+
+<p align="center"><img src="docs/screenshots/slides.png" alt="A deck in edit mode: every slide in miniature on the left, the slide in the middle, its properties on the right"></p>
+
+A deck written in HTML is a web page, so froede edits it too. Turn edit mode on and it recognises the deck by how it behaves, with no framework or setup:
+
+- **Every slide in a list, in miniature.** Click one to go to it, drag it to another place, duplicate it or delete it. The file changes with it, comments included.
+- **The deck stays still while you edit.** Arrow keys, clicks and the wheel no longer change slide, and entrance animations are finished at once.
+- **Sizes and positions are the slide's own.** If the stage is 1920 x 1080 and shrinks to fit your window, what gets written is still measured at 1920 x 1080.
+- **Generated decks are noticed.** If a script writes the page, froede says so. Start it in the folder that also holds the script and the parts, and each edit is saved in the part it came from as well, so the next build keeps it:
+
+  ```bash
+  npx froede --site public   # the pages are served from ./public, the sources are here
+  ```
+
+Slides written in React can be edited, but reordering them is done in their own file. Try it with [`examples/slides`](examples/slides) and [`examples/slides-built`](examples/slides-built).
+
 ## Landscape (as of mid-2026)
 
 Before starting, we looked for anything that already does this:
@@ -114,13 +131,13 @@ Point at an element on a live page or app, change it - text, size, color, typogr
 
 ## See it in action
 
-Click any element to select it - resize handles appear on its corners (Shift+drag to lock to one axis) and a panel shows size, color, typography, spacing and the element's editable attributes. Drag it to move it - smart guides snap it to the edges and centers of the elements around it - and press Backspace to delete it. Double-click a text element to edit its content in place. Every change writes straight to the real source file, and Ctrl+Z takes it back.
+Click any element to select it - resize handles appear on its corners (Shift+drag to lock to one axis) and a panel shows size, color, typography, spacing and the element's editable attributes. Drag it to move it - smart guides snap it to the edges and centers of the elements around it - and press Backspace to delete it. Double-click a text element to edit its content in place, highlighted words and links included. Arrow keys nudge what is selected by one pixel, ten with Shift. Every change writes straight to the real source file, and Ctrl+Z takes it back.
 
 ## Is it safe?
 
 froede edits files on your computer, so this matters: everything runs **locally** (no cloud, no account, no telemetry, no AI), the part that writes files can only touch the one folder you point it at, and every piece is explained in normal words in [SECURITY.md](SECURITY.md) - including what froede can *never* do. Your undo is Ctrl+Z, and `git diff` behind it. The extension's [Privacy Policy](PRIVACY.md) covers exactly what data it does (and does not) touch.
 
-v0.5 edits plain visible text, inline size/color/typography/spacing, and a safe allowlist of attributes (href/src reject script-scheme URLs), and adds layout basics - drag to move (with smart alignment against nearby elements), resize and delete, all with real undo/redo (Ctrl+Z). Editing one instance of a `.map()`-rendered element now warns and lets you isolate the change instead of silently rewriting every instance. Duplicating elements and animations are still on the roadmap.
+v0.5 edits plain visible text, inline size/color/typography/spacing, and a safe allowlist of attributes (href/src reject script-scheme URLs), and adds layout basics - drag to move (with smart alignment against nearby elements), resize and delete, all with real undo/redo (Ctrl+Z). Editing one instance of a `.map()`-rendered element now warns and lets you isolate the change instead of silently rewriting every instance. Duplicating elements other than slides and animations are still on the roadmap.
 
 ## With Claude Code (or any AI assistant)
 

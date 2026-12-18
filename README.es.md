@@ -54,6 +54,23 @@ Un toolkit ligero para editar el código detrás de una web o app en ejecución 
 </tr>
 </table>
 
+## Presentaciones
+
+<p align="center"><img src="docs/screenshots/slides.png" alt="Una presentación en modo edición: todas las diapositivas en miniatura a la izquierda, la diapositiva en el centro y sus propiedades a la derecha"></p>
+
+Una presentación hecha en HTML es una página web, así que froede también la edita. Activa el modo edición y la reconoce por cómo se comporta, sin framework ni preparación:
+
+- **Todas las diapositivas en una lista, en miniatura.** Haz clic en una para ir a ella, arrástrala a otro sitio, duplícala o bórrala. El archivo cambia con ella, comentarios incluidos.
+- **La presentación se queda quieta mientras editas.** Las flechas, los clics y la rueda ya no pasan de diapositiva, y las animaciones de entrada se terminan al momento.
+- **Los tamaños y las posiciones son los de la diapositiva.** Si el escenario mide 1920 x 1080 y se encoge para caber en tu ventana, lo que se escribe sigue medido a 1920 x 1080.
+- **Se da cuenta de las presentaciones generadas.** Si la página la escribe un script, froede te lo dice. Arráncalo en la carpeta que tiene también el script y las piezas, y cada cambio se guarda además en la pieza de la que sale, así que la próxima vez que la generes sigue ahí:
+
+  ```bash
+  npx froede --site public   # las páginas se sirven desde ./public, las piezas están aquí
+  ```
+
+Las diapositivas escritas en React se pueden editar, pero se reordenan en su propio archivo. Pruébalo con [`examples/slides`](examples/slides) y [`examples/slides-built`](examples/slides-built).
+
 ## Panorama (a mediados de 2026)
 
 Antes de empezar, investigamos si ya existía algo así:
@@ -102,13 +119,13 @@ Señalas un elemento en una página o app en ejecución, lo cambias - texto, tam
 
 ## En acción
 
-Clic en cualquier elemento para seleccionarlo - aparecen tiradores en las esquinas (Shift+arrastre para trabar a un solo eje) y un panel con tamaño, color, tipografía, espaciado y los atributos editables del elemento. Arrástralo para moverlo - las guías lo alinean con los bordes y centros de los elementos de alrededor - y pulsa Backspace para borrarlo. Doble clic en un texto para editarlo en el sitio. Cada cambio se escribe directo en el archivo fuente real, y Ctrl+Z lo deshace.
+Clic en cualquier elemento para seleccionarlo - aparecen tiradores en las esquinas (Shift+arrastre para trabar a un solo eje) y un panel con tamaño, color, tipografía, espaciado y los atributos editables del elemento. Arrástralo para moverlo - las guías lo alinean con los bordes y centros de los elementos de alrededor - y pulsa Backspace para borrarlo. Doble clic en un texto para editarlo en el sitio, con sus palabras resaltadas y sus enlaces. Las flechas mueven lo seleccionado de píxel en píxel, de diez en diez con Shift. Cada cambio se escribe directo en el archivo fuente real, y Ctrl+Z lo deshace.
 
 ## ¿Es seguro?
 
 froede edita archivos de tu ordenador, así que esto importa: todo corre **en local** (sin nube, sin cuenta, sin telemetría, sin IA), la pieza que escribe archivos solo puede tocar la carpeta que tú le indicas, y cada parte está explicada en palabras normales en [SECURITY.es.md](SECURITY.es.md) - incluido lo que froede *nunca* puede hacer. Tu deshacer es Ctrl+Z, y `git diff` por detrás.
 
-v0.5 edita texto plano visible, tamaño/color/tipografía/espaciado inline, y un allowlist seguro de atributos (href/src rechazan URLs de tipo script), y añade lo básico de layout - arrastrar para mover (con alineación inteligente respecto a los elementos cercanos), redimensionar y borrar, todo con undo/redo real (Ctrl+Z). Editar una instancia de un elemento generado por `.map()` ahora avisa y permite aislar el cambio en vez de reescribir todas las instancias en silencio. Duplicar elementos y las animaciones siguen en el roadmap.
+v0.5 edita texto plano visible, tamaño/color/tipografía/espaciado inline, y un allowlist seguro de atributos (href/src rechazan URLs de tipo script), y añade lo básico de layout - arrastrar para mover (con alineación inteligente respecto a los elementos cercanos), redimensionar y borrar, todo con undo/redo real (Ctrl+Z). Editar una instancia de un elemento generado por `.map()` ahora avisa y permite aislar el cambio en vez de reescribir todas las instancias en silencio. Duplicar elementos que no sean diapositivas y las animaciones siguen en el roadmap.
 
 ## Con Claude Code (o cualquier asistente de IA)
 

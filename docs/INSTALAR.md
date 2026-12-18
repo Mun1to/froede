@@ -27,7 +27,7 @@ npx froede
 
 Imprime el puerto (4519) y un token. **El token cambia cada vez que reinicias el companion** - si la extensión dice que no puede conectar, probablemente es un token viejo, no que el companion esté caído.
 
-> **Atajo si trabajas desde el código fuente de froede** (`C:\proyectos\froede`, no vía npm): `C:\proyectos\froede\froede.bat C:\ruta\a\tu\proyecto` abre dev server + companion juntos.
+> **Atajo si trabajas desde el código fuente de froede** (`C:\proyectos\froede`, no vía npm): `C:\proyectos\froede\froede.bat C:\ruta\a\tu\proyecto` abre dev server + companion juntos. Si la página la genera un script, pasa la carpeta que lo contiene todo y, detrás, la que se sirve: `froede.bat C:\ruta\a\tu\proyecto public`.
 
 ## 4. Usar
 
@@ -36,9 +36,12 @@ Imprime el puerto (4519) y un token. **El token cambia cada vez que reinicias el
 3. "Edit" (el botón se pone verde y pasa a decir "Editing" mientras el modo está activo).
 4. **Clic** sobre cualquier elemento -> lo selecciona: aparecen tiradores en las esquinas (arrastrar para redimensionar; Shift+arrastre = solo un eje) y un panel con tamaño/color/tipografía/espaciado/atributos.
 5. **Doble clic** sobre un texto -> lo edita in-place -> Enter para guardar, Esc para cancelar.
-6. Todo cambio queda escrito en el archivo fuente real (en React lo verás vía HMR sin recargar; en HTML estático la pestaña se recarga sola).
+6. **Arrastrar** lo mueve, las **flechas** lo mueven de píxel en píxel (de diez en diez con Shift) y **Supr** lo borra.
+7. Todo cambio queda escrito en el archivo fuente real. Deshacer es **Ctrl+Z** (rehacer, Ctrl+Shift+Z), y `git diff` por detrás. La edición sigue encendida aunque la página se recargue.
 
-**Límites v0.3:** texto = solo plano visible (elementos sin hijos anidados; en React no se editan `{expresiones}` ni componentes sin `data-froede-loc`); estilo = siempre inline en el elemento exacto (nunca toca una clase compartida); espaciado (padding/margin) es un único valor uniforme, no por lado; atributos = allowlist cerrado (alt/href/placeholder/src/title); sin animaciones ni layout (mover/duplicar/borrar) todavía. Deshacer = `git diff` / `git checkout`.
+**Si es una presentación en HTML**, froede la reconoce solo y pone a la izquierda la lista de diapositivas: clic para ir a una, arrastrar (o Alt+flechas) para cambiarla de sitio, Ctrl+D para duplicarla y Supr para borrarla. Si la genera un script, te avisa: arranca el companion en la carpeta que tiene el script y la página, con `npx froede --site <carpeta de la página>`, y cada cambio se guarda también en su origen.
+
+**Límites:** en React no se editan `{expresiones}` ni componentes sin `data-froede-loc`, y las diapositivas no se reordenan; estilo = siempre inline en el elemento exacto (nunca toca una clase compartida); espaciado (padding/margin) es un único valor uniforme, no por lado; atributos = allowlist cerrado (alt/href/placeholder/src/title); sin animaciones.
 
 ¿Es seguro? Explicación en lenguaje llano: [`SECURITY.es.md`](../SECURITY.es.md).
 
