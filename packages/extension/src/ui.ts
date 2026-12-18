@@ -35,7 +35,7 @@ const froedeUi = (() => {
     * { box-sizing: border-box; }
     .ui, .strip, .panel, .toast, .confirm, .badge, .reopen {
       --bg: #12122b; --field: #1e1e45; --hover: #2a2a5e; --line: #34346e;
-      --ink: #ececff; --soft: #b9b9de; --brand: #6a5bff; --warn: #f5c451; --bad: #ff8095;
+      --ink: #ececff; --soft: #d2d2f2; --brand: #6a5bff; --warn: #f5c451; --bad: #ff8095;
       font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
       color: var(--ink);
     }
@@ -46,8 +46,8 @@ const froedeUi = (() => {
     .icon:disabled { opacity: .35; cursor: default; background: none; }
 
     .toast {
-      position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 2147483647;
-      max-width: min(620px, calc(100vw - 32px)); padding: 10px 16px; border-radius: 10px;
+      position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 18px; transform: translateX(-50%); z-index: 2147483647;
+      max-width: min(620px, calc(100vw - var(--left, 0px) - var(--right, 0px) - 24px)); width: max-content; padding: 10px 16px; border-radius: 10px;
       background: var(--bg); font-size: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.4); pointer-events: none;
       text-wrap: pretty;
     }
@@ -131,7 +131,8 @@ const froedeUi = (() => {
     .strip footer b { color: var(--warn); font-weight: 600; }
     .strip footer p { margin: 0; }
     .strip footer b.plain { color: var(--ink); }
-    .strip footer code { font: 13px/1.4 ui-monospace, Consolas, monospace; color: var(--ink); overflow-wrap: anywhere; }
+    .strip footer .command { display: flex; align-items: center; gap: 4px; margin-top: 4px; }
+    .strip footer code { flex: 1; min-width: 0; font: 12px/1.5 ui-monospace, Consolas, monospace; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
     .strip footer p + p { margin-top: 6px; color: var(--soft); }
     .reopen { position: fixed; z-index: 2147483646; left: 0; top: 12px; height: 36px; padding: 0 12px 0 8px; display: flex; align-items: center; gap: 4px; background: var(--bg); border-radius: 0 10px 10px 0; font-weight: 600; }
     .reopen:hover { background: var(--hover); }
@@ -195,6 +196,13 @@ const froedeUi = (() => {
     toastEl.textContent = text;
     clearTimeout(toastTimer);
     toastTimer = window.setTimeout(() => toastEl?.remove(), ms ?? (kind === "info" ? 2600 : 6000));
+  }
+
+  /** The part of the window left between two columns, where messages go. */
+  function setStage(left: number, right: number): void {
+    root();
+    host!.style.setProperty("--left", `${left}px`);
+    host!.style.setProperty("--right", `${right}px`);
   }
 
   function button(label: string, iconName: keyof typeof ICONS, action: () => void): HTMLButtonElement {
@@ -262,6 +270,7 @@ const froedeUi = (() => {
     innerTarget,
     dispatch,
     toast,
+    setStage,
     button,
     icon,
     ask,

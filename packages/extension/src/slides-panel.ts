@@ -228,7 +228,23 @@ const froedeSlides = (() => {
             line(`<b>${by} makes this page, and running it again erases these edits.</b>`);
             if (note.startIn && note.site) {
               const site = /\s/.test(note.site) ? `"${note.site}"` : note.site;
-              line(`To keep them, start froede in <b class="plain">${text(note.startIn)}</b> with <code>--site ${text(site)}</code>`);
+              line(`To keep them, start froede in <b class="plain">${text(note.startIn)}</b> with`);
+              const command = `--site ${site}`;
+              const row = document.createElement("div");
+              row.className = "command";
+              const code = document.createElement("code");
+              code.textContent = command;
+              code.title = command;
+              row.append(
+                code,
+                froedeUi.button("Copy", "copy", () => {
+                  navigator.clipboard.writeText(command).then(
+                    () => froedeUi.toast("froede: copied"),
+                    () => froedeUi.toast("froede: the browser did not allow copying", "bad"),
+                  );
+                }),
+              );
+              footer.append(row);
             }
           }
         } else if (!reorderable) {

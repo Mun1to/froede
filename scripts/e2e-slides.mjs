@@ -217,7 +217,16 @@ await section("deck", async () => {
     return s.getBoundingClientRect().width / s.offsetWidth;
   });
   const from = await title.boundingBox();
-  await deck.drag({ x: from.x + 40, y: from.y + 30 }, 90, 60);
+  await page.mouse.move(from.x + 40, from.y + 30);
+  await page.mouse.down();
+  await page.keyboard.down("Alt");
+  await page.mouse.move(from.x + 100, from.y + 70, { steps: 4 });
+  const panelX = () => page.locator("#froede-ui .panel input[name=x]").inputValue().then(Number);
+  const midway = await panelX();
+  await page.mouse.move(from.x + 130, from.y + 90, { steps: 3 });
+  check("the numbers follow the mouse", (await panelX()) - midway, near(30 / scale, 2));
+  await page.mouse.up();
+  await page.keyboard.up("Alt");
   const moved = await title.boundingBox();
   check("it follows the mouse (x)", moved.x - from.x, near(90));
   check("it follows the mouse (y)", moved.y - from.y, near(60));
@@ -340,6 +349,7 @@ for (const reachable of [true, false]) {
     check("the source is saved as well", deck.file("parts/plan.html"), before.replace(/<h2>.*<\/h2>/, "<h2>A new heading</h2>"));
     check("and it says so", said, (t) => /plan\.html/.test(t ?? ""));
   } else {
+    check("the command to fix it is whole", await page.locator("#froede-ui .strip footer code").evaluate((c) => [c.textContent, c.scrollWidth <= c.clientWidth]), ["--site public", true]);
     check("the source is left alone", deck.file("parts/plan.html"), before);
     check("and it warns", said, (t) => /will overwrite it/.test(t ?? ""));
     await deck.shot("5-generated");

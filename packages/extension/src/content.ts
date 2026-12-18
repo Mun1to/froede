@@ -234,15 +234,20 @@
     }
   }
 
+  /** Enough of a path to know the file by, without filling the screen. */
+  function shortPath(file: string): string {
+    return file.split("/").slice(-2).join("/");
+  }
+
   function savedWhere(response: FroedeWriteResponse): { text: string; warn: boolean } {
-    const file = response.file ?? "source";
+    const file = shortPath(response.file ?? "source");
     if (response.overwrittenBy) {
       return {
         text: `saved to ${file} only. ${response.overwrittenBy} makes this page and will overwrite it next time it runs`,
         warn: true,
       };
     }
-    const all = [file, ...(response.alsoSaved ?? [])];
+    const all = [file, ...(response.alsoSaved ?? []).map(shortPath)];
     return { text: `saved to ${all.join(" and ")}`, warn: false };
   }
 
@@ -553,7 +558,7 @@
       froedeUi.toast(`froede: ${response.error}`, "bad", 4200);
       return;
     }
-    const message = `froede: ${kind === "froede-undo" ? "undid" : "redid"} an edit in ${response.file ?? "source"}`;
+    const message = `froede: ${kind === "froede-undo" ? "undid" : "redid"} an edit in ${(response.file ?? "source").split(", ").map(shortPath).join(" and ")}`;
     // The file just changed on disk, so any selection we still hold may point
     // at a node about to be replaced.
     deselect();
@@ -1111,12 +1116,15 @@
     overlay = [...handles, panel];
     reposition = () => {
       const r = el.getBoundingClientRect();
+      // On something small they would sit on the very text being resized.
+      const out = Math.min(r.width, r.height) < 40 ? 7 : 0;
       const spots = [
-        [r.left, r.top],
-        [r.right, r.top],
-        [r.left, r.bottom],
-        [r.right, r.bottom],
+        [r.left - out, r.top - out],
+        [r.right + out, r.top - out],
+        [r.left - out, r.bottom + out],
+        [r.right + out, r.bottom + out],
       ];
+      syncFields(el);
       handles.forEach((handle, i) => {
         handle.style.left = `${spots[i]![0]! - 6}px`;
         handle.style.top = `${spots[i]![1]! - 6}px`;
@@ -1160,10 +1168,9 @@
     const tips = document.createElement("ul");
     tips.className = "tips";
     tips.innerHTML = `
-      <li><b>Click</b> a piece to select it, <b>drag</b> it to move it.</li>
-      <li><b>Double-click</b> text to change it.</li>
-      <li><b>Arrows</b> nudge the selected piece, or go from slide to slide.</li>
-      <li><b>Esc</b> lets go of the piece, then leaves edit mode.</li>`;
+      <li><b>Click</b> to select, <b>drag</b> to move</li>
+      <li><b>Double-click</b> to change a text</li>
+      <li><b>Esc</b> to finish</li>`;
     panel.append(tips);
     froedeUi.add(panel);
     overlay = [panel];
@@ -1328,13 +1335,35 @@
   }
 
   /** Where the piece sits on its slide, in the slide's own pixels. */
-  function placeSection(el: HTMLElement): HTMLElement | null {
+  function placeOf(el: HTMLElement): { x: number; y: number; scale: number } | null {
     const slide = deck?.kind === "single" ? deck.slides[activeSlide] : undefined;
     if (!slide) return null;
     const box = slide.getBoundingClientRect();
     const scale = box.width / (slide.offsetWidth || box.width);
     const r = el.getBoundingClientRect();
-    const now = { x: (r.left - box.left) / scale, y: (r.top - box.top) / scale };
+    return { x: (r.left - box.left) / scale, y: (r.top - box.top) / scale, scale };
+  }
+
+  /** Keeps the numbers in step with the mouse while something is dragged. */
+  function syncFields(el: HTMLElement): void {
+    if (!drag && !nudging) return;
+    const panel = overlay.at(-1);
+    const size = froedeGeometry.ownSize(el);
+    const values: Record<string, number | undefined> = {
+      ...placeOf(el),
+      w: size.width,
+      h: size.height,
+    };
+    for (const name of ["x", "y", "w", "h"]) {
+      const input = panel?.querySelector<HTMLInputElement>(`input[name="${name}"]`);
+      if (input && values[name] !== undefined) input.value = String(Math.round(values[name]));
+    }
+  }
+
+  function placeSection(el: HTMLElement): HTMLElement | null {
+    const now = placeOf(el);
+    if (!now) return null;
+    const { scale } = now;
     const axis = (label: string, key: "x" | "y"): HTMLElement =>
       field(label, "number", String(Math.round(now[key])), (input) => {
         const n = Number(input.value);
@@ -1861,6 +1890,7 @@
     for (const piece of overlay) piece.remove();
     overlay = [];
     froedeDeck.forgetStyles();
+    froedeUi.setStage(0, 0);
     document.documentElement.classList.remove("froede-deck", "froede-framed", "froede-scrolling");
     for (const name of ["--froede-x", "--froede-y", "--froede-scale"]) {
       document.documentElement.style.removeProperty(name);
@@ -1892,6 +1922,7 @@
       html.classList.toggle("froede-scrolling", !stripHidden);
       return;
     }
+    froedeUi.setStage(stripHidden ? 0 : strip.width, innerWidth >= 700 ? PANEL_WIDTH : 0);
     const put = (x: number, y: number, scale: number): void => {
       frame = { x, y, scale };
       html.style.setProperty("--froede-x", `${x}px`);
