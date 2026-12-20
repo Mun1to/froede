@@ -79,7 +79,26 @@ froedeI18n.add({
   "froede: the file changed outside froede, so the page was reloaded from it":
     "froede: el archivo cambió fuera de froede, así que la página se ha vuelto a cargar desde él",
 
+  "edits to this page cannot be saved yet.": "los cambios de esta página todavía no se pueden guardar.",
+
   // loose files
+  "this file was changed outside froede, so nothing was saved. The page reloads with what it says now":
+    "este archivo ha cambiado fuera de froede, así que no se ha guardado nada. La página se vuelve a cargar con lo que pone ahora",
+  "that file is not what this page shows. Choose the right one, or reload the page if you have just changed it":
+    "ese archivo no es el de esta página. Elige el bueno, o vuelve a cargar la página si lo acabas de cambiar",
+  "this file has to be read again, so nothing was saved. The page reloads by itself":
+    "hay que volver a leer este archivo, así que no se ha guardado nada. La página se vuelve a cargar sola",
+  "froede cannot read that file any more - choose it again": "froede ya no puede leer ese archivo: elígelo otra vez",
+  "could not save into the file (see the extension's console)": "no se ha podido guardar en el archivo",
+  "a loose file can only be a plain HTML page": "un archivo suelto solo puede ser una página HTML normal",
+  "moving, copying or deleting whole slides of a loose file needs the companion for now (npx froede)":
+    "mover, copiar o borrar diapositivas enteras de un archivo suelto necesita por ahora el ayudante (npx froede)",
+  "nothing to undo": "no hay nada que deshacer",
+  "nothing to redo": "no hay nada que rehacer",
+  "cannot undo: the file changed outside froede since the edit - your own changes would be lost":
+    "no se puede deshacer: el archivo ha cambiado fuera de froede y se perderían esos cambios",
+  "cannot redo: the file changed outside froede since the edit - your own changes would be lost":
+    "no se puede rehacer: el archivo ha cambiado fuera de froede y se perderían esos cambios",
   "To save your changes, choose this file once. After that every change saves by itself.":
     "Para guardar tus cambios, elige este archivo una vez. Después, cada cambio se guarda solo.",
   "Chrome asks again, now and then, for permission to save into the file. One click.":

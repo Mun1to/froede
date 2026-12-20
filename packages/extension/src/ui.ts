@@ -73,6 +73,14 @@ const froedeUi = (() => {
       padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
       box-shadow: var(--shadow); max-width: calc(100vw - 16px); width: max-content;
     }
+    .bar .icon { width: 32px; height: 32px; }
+    .bar .icon svg { width: 18px; height: 18px; }
+    .bar [data-tip]:hover::after {
+      content: attr(data-tip); position: absolute; left: 50%; bottom: calc(100% + 9px); transform: translateX(-50%); padding: 5px 9px; border-radius: 7px;
+      background: var(--ink); color: var(--bg); font-size: 13px; line-height: 1.3; white-space: nowrap; pointer-events: none;
+    }
+    .bar.under [data-tip]:hover::after { bottom: auto; top: calc(100% + 9px); }
+    .bar [data-tip]:first-child:hover::after { left: 0; transform: none; }
     .bar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; flex: none; }
     .bar .size { display: flex; align-items: center; gap: 0; }
     .bar .size input { width: 38px; height: 28px; padding: 0; text-align: center; border-color: transparent; background: transparent; }
@@ -82,8 +90,8 @@ const froedeUi = (() => {
     .bar .swatch svg path:last-child { filter: drop-shadow(0 0 .7px rgba(255,255,255,.85)); }
     .bar .web { display: flex; align-items: center; gap: 4px; padding: 0 2px; }
     .bar .web input { width: 230px; }
-    .bar .saved { display: inline-flex; align-items: center; gap: 3px; width: 0; margin-left: -2px; overflow: hidden; white-space: nowrap; color: var(--ok); opacity: 0; flex: none; transition: width .16s ease, opacity .16s ease; }
-    .bar .saved.show { width: 78px; margin-left: 4px; opacity: 1; }
+    .bar .saved { display: inline-flex; align-items: center; gap: 3px; width: 0; margin-left: -2px; overflow: hidden; white-space: nowrap; color: var(--ok); font-size: 14px; opacity: 0; flex: none; transition: width .16s ease, opacity .16s ease; }
+    .bar .saved.show { width: 88px; margin-left: 4px; opacity: 1; }
     .pill {
       position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 66px; transform: translateX(-50%); z-index: 2147483647;
       display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--bg); color: var(--ok);
@@ -93,7 +101,7 @@ const froedeUi = (() => {
     .toast {
       position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 18px; transform: translateX(-50%); z-index: 2147483647;
       max-width: min(620px, calc(100vw - var(--left, 0px) - var(--right, 0px) - 24px)); width: max-content; padding: 10px 16px; border-radius: 10px;
-      background: var(--bg); font-size: 14px; box-shadow: var(--shadow); border: 1px solid var(--line); pointer-events: none;
+      background: var(--bg); font-size: 15px; box-shadow: var(--shadow); border: 1px solid var(--line); pointer-events: none;
       text-wrap: pretty;
     }
     .toast.warn { color: var(--warn); }
@@ -238,6 +246,8 @@ const froedeUi = (() => {
       toastEl.setAttribute("role", "status");
       add(toastEl);
     }
+    // What has to be read never shares its place with the small "Saved".
+    pillEl?.remove();
     toastEl.className = `toast ${kind}`;
     toastEl.textContent = text;
     clearTimeout(toastTimer);

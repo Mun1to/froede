@@ -183,7 +183,7 @@
     if (!picking) return;
     if (!info.ok && askForFile(info)) return;
     if (!info.ok) {
-      froedeUi.toast(`froede: edits to this page cannot be saved yet. ${info.error}`, "bad", 9000);
+      froedeUi.toast(`froede: ${t("edits to this page cannot be saved yet.")} ${t(info.error ?? "")}`, "bad", 9000);
       return;
     }
     showDepth(info.undoDepth, info.redoDepth);
@@ -337,7 +337,7 @@
     } else {
       revert();
       flash(el, "froede-err");
-      if (!askForFile(response)) froedeUi.toast(`froede: ${response.error}`, "bad");
+      if (!askForFile(response)) froedeUi.toast(`froede: ${t(response.error ?? "")}`, "bad");
       // Written by hand elsewhere since froede read it: reading it again is the
       // only safe way on, and the page has to show what is on disk anyway.
       if (response.changed) setTimeout(() => reloadKeeping({ message: t("froede: the file changed outside froede, so the page was reloaded from it"), warn: true }), 1800);
@@ -628,7 +628,7 @@
     const response = await send<FroedeWriteResponse>({ kind });
     showDepth(response.undoDepth, response.redoDepth);
     if (!response.ok) {
-      froedeUi.toast(`froede: ${response.error}`, "bad", 4200);
+      froedeUi.toast(`froede: ${t(response.error ?? "")}`, "bad", 4200);
       return;
     }
     const message = `froede: ${kind === "froede-undo" ? "undid" : "redid"} an edit in ${(response.file ?? "source").split(", ").map(shortPath).join(" and ")}`;
@@ -2244,7 +2244,7 @@
     });
     operating = false;
     if (!response.ok) {
-      froedeUi.toast(`froede: ${response.error}`, "bad");
+      froedeUi.toast(`froede: ${t(response.error ?? "")}`, "bad");
       return;
     }
     const last = deck.slides.length - 1;

@@ -160,7 +160,7 @@ const froedeFileBackend = (() => {
     }
 
     const CHANGED =
-      "the file was changed outside froede since froede last read it, so nothing was written - the page reloads to start from what is on disk now";
+      "this file was changed outside froede, so nothing was saved. The page reloads with what it says now";
 
     /**
      * The first message of every visit: finds out whether this page can be
@@ -184,7 +184,7 @@ const froedeFileBackend = (() => {
           return {
             ok: false,
             wrongFile: true,
-            error: `${handle.name} is not what this page shows (the file changed since the page loaded, or it is another file) - choose the right file, or reload the page`,
+            error: "that file is not what this page shows. Choose the right one, or reload the page if you have just changed it",
           };
         }
         record.lastText = text;
@@ -252,7 +252,7 @@ const froedeFileBackend = (() => {
         return { fail: { ok: false, needsFile: true, error: "froede cannot read that file any more - choose it again" } };
       }
       if (record.lastText === null) {
-        return { fail: { ok: false, changed: true, error: "froede has not checked this file against the page yet - the page reloads to do it" } };
+        return { fail: { ok: false, changed: true, error: "this file has to be read again, so nothing was saved. The page reloads by itself" } };
       }
       if (text !== record.lastText) {
         record.lastText = null;

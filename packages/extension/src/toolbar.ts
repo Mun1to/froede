@@ -49,7 +49,7 @@ const froedeToolbar = (() => {
   /** When something was last saved, so a bar rebuilt a moment later still says so. */
   let savedAt = 0;
   /** What "Saved" takes when it shows (its width and its margin in ui.ts). */
-  const SAVED_ROOM = 84;
+  const SAVED_ROOM = 94;
   let live: { show(): void; el: HTMLElement } | null = null;
   const SAVED_FOR = 2600;
 
@@ -78,8 +78,8 @@ const froedeToolbar = (() => {
     return wrap;
   }
 
-  /** The side taken for a piece, kept while it is selected so the bar does not jump as it changes. */
-  let taken: { piece: Element; side: "above" | "below" } | null = null;
+  /** The spot taken for a piece, kept while it is selected so the bar does not jump as it changes. */
+  let taken: { piece: Element; side: "above" | "below"; shift: number } | null = null;
 
   /** How much of the rest of the page a bar placed here would hide, in square pixels. */
   function hides(piece: Element, left: number, top: number, width: number, height: number): number {
@@ -251,6 +251,13 @@ const froedeToolbar = (() => {
         if (i > 0) items.push(sep());
         items.push(...g);
       });
+      // Each button says its name at once, away from the piece, instead of the
+      // browser's own slow hint on top of it.
+      for (const item of items) {
+        if (!item.title) continue;
+        item.dataset.tip = item.title;
+        item.removeAttribute("title");
+      }
       bar.replaceChildren(...items, savedEl);
     }
     fill();
@@ -281,29 +288,45 @@ const froedeToolbar = (() => {
         const height = bar.offsetHeight;
         // Room for the corner handles, which sit just outside the element.
         const gap = 14;
-        const left = Math.max(bounds.left, Math.min(r.left, bounds.right - width));
+        const clamp = (x: number): number => Math.max(bounds.left, Math.min(x, bounds.right - width));
+        let left = clamp(r.left);
         const above = r.top - height - gap;
         const below = r.bottom + gap;
         let top: number;
         let side: Placed["side"];
         const fits = { above: above >= bounds.top, below: below + height <= bounds.bottom };
         if (fits.above || fits.below) {
-          const kept = taken?.piece === spec.piece ? taken.side : null;
-          if (kept && fits[kept]) side = kept;
-          else if (!fits.below) side = "above";
-          else if (!fits.above) side = "below";
-          else {
-            // Over it, unless that hides a neighbour and under it there is clearly more room.
-            const over = hides(spec.piece, left, above, width, height);
-            side = over > 0 && hides(spec.piece, left, below, width, height) < over / 2 ? "below" : "above";
+          const kept = taken?.piece === spec.piece && fits[taken.side] ? taken : null;
+          if (kept) {
+            side = kept.side;
+            left = clamp(r.left + kept.shift);
+          } else {
+            // Over the start of the piece if that hides nothing; if not, under it, and
+            // if not, sliding along it until the neighbours are clear.
+            const sides = (["above", "below"] as const).filter((s) => fits[s]);
+            const spare = r.width - width;
+            const shifts = spare > 0 ? [0.25, 0.5, 0.75, 1].map((part) => spare * part) : [spare];
+            let best = { side: sides[0]!, left, hidden: Infinity };
+            search: for (const shift of [0, ...shifts]) {
+              for (const s of sides) {
+                const x = clamp(r.left + shift);
+                const covered = hides(spec.piece, x, s === "above" ? above : below, width, height);
+                // Further away only when it is clearly better.
+                if (covered < best.hidden * 0.5) best = { side: s, left: x, hidden: covered };
+                if (best.hidden === 0) break search;
+              }
+            }
+            side = best.side;
+            left = best.left;
           }
-          if (!hidden) taken = { piece: spec.piece, side };
+          if (!hidden) taken = { piece: spec.piece, side, shift: left - clamp(r.left) };
           top = side === "above" ? above : below;
         } else {
           // The piece fills the window: the bar has to sit on it.
           top = Math.max(bounds.top, Math.min(r.top + 8, bounds.bottom - height));
           side = "inside";
         }
+        bar.classList.toggle("under", side !== "above");
         bar.style.left = `${Math.round(left)}px`;
         bar.style.top = `${Math.round(top)}px`;
         return { side, left, right: left + width, top, bottom: top + height };
