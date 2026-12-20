@@ -145,7 +145,7 @@ Click any element to select it - resize handles appear on its corners (Shift+dra
 
 froede edits files on your computer, so this matters: everything runs **locally** (no cloud, no account, no telemetry, no AI), the part that writes files can only touch the one folder you point it at, and every piece is explained in normal words in [SECURITY.md](SECURITY.md) - including what froede can *never* do. Your undo is Ctrl+Z, and `git diff` behind it. The extension's [Privacy Policy](PRIVACY.md) covers exactly what data it does (and does not) touch.
 
-v0.5 edits plain visible text, inline size/color/typography/spacing, and a safe allowlist of attributes (href/src reject script-scheme URLs), and adds layout basics - drag to move (with smart alignment against nearby elements), resize and delete, all with real undo/redo (Ctrl+Z). Editing one instance of a `.map()`-rendered element now warns and lets you isolate the change instead of silently rewriting every instance. Duplicating elements other than slides and animations are still on the roadmap.
+v0.6 edits plain visible text, inline size/color/typography/spacing, and a safe allowlist of attributes (href/src reject script-scheme URLs), and adds layout basics - drag to move (with smart alignment against nearby elements), resize and delete, all with real undo/redo (Ctrl+Z). Editing one instance of a `.map()`-rendered element now warns and lets you isolate the change instead of silently rewriting every instance. Duplicating elements other than slides and animations are still on the roadmap.
 
 ## With Claude Code (or any AI assistant)
 

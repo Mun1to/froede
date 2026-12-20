@@ -133,7 +133,7 @@ Clic en cualquier elemento para seleccionarlo - aparecen tiradores en las esquin
 
 froede edita archivos de tu ordenador, así que esto importa: todo corre **en local** (sin nube, sin cuenta, sin telemetría, sin IA), la pieza que escribe archivos solo puede tocar la carpeta que tú le indicas, y cada parte está explicada en palabras normales en [SECURITY.es.md](SECURITY.es.md) - incluido lo que froede *nunca* puede hacer. Tu deshacer es Ctrl+Z, y `git diff` por detrás.
 
-v0.5 edita texto plano visible, tamaño/color/tipografía/espaciado inline, y un allowlist seguro de atributos (href/src rechazan URLs de tipo script), y añade lo básico de layout - arrastrar para mover (con alineación inteligente respecto a los elementos cercanos), redimensionar y borrar, todo con undo/redo real (Ctrl+Z). Editar una instancia de un elemento generado por `.map()` ahora avisa y permite aislar el cambio en vez de reescribir todas las instancias en silencio. Duplicar elementos que no sean diapositivas y las animaciones siguen en el roadmap.
+v0.6 edita texto plano visible, tamaño/color/tipografía/espaciado inline, y un allowlist seguro de atributos (href/src rechazan URLs de tipo script), y añade lo básico de layout - arrastrar para mover (con alineación inteligente respecto a los elementos cercanos), redimensionar y borrar, todo con undo/redo real (Ctrl+Z). Editar una instancia de un elemento generado por `.map()` ahora avisa y permite aislar el cambio en vez de reescribir todas las instancias en silencio. Duplicar elementos que no sean diapositivas y las animaciones siguen en el roadmap.
 
 ## Con Claude Code (o cualquier asistente de IA)
 
