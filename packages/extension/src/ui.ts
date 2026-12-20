@@ -24,6 +24,19 @@ const froedeUi = (() => {
     hide: '<path d="m14 6-6 6 6 6"/>',
     show: '<path d="m10 6 6 6-6 6"/>',
     parent: '<rect x="9" y="9" width="6" height="6" rx="1"/><path d="M4 8V4h4M16 4h4v4M20 16v4h-4M8 20H4v-4"/>',
+    minus: '<path d="M6 12h12"/>',
+    plus: '<path d="M12 6v12M6 12h12"/>',
+    bold: '<path d="M7 5h6a3.5 3.5 0 0 1 0 7H7zM7 12h7a3.5 3.5 0 0 1 0 7H7z"/>',
+    textColor: '<path d="m6 15 6-11 6 11M8.5 10.5h7"/><path d="M5 20h14" style="stroke:var(--c,currentColor);stroke-width:3.5"/>',
+    fill: '<path d="M12 3s6 6 6 10a6 6 0 0 1-12 0c0-4 6-10 6-10z"/><path d="M5 21h14" style="stroke:var(--c,currentColor);stroke-width:2.5"/>',
+    alignLeft: '<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>',
+    alignCenter: '<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>',
+    alignRight: '<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>',
+    link: '<path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/>',
+    image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.5"/><path d="m21 16-5-5-9 9"/>',
+    more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+    check: '<path d="m5 12 5 5 9-10"/>',
+    move: '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>',
   } as const;
 
   function icon(name: keyof typeof ICONS): string {
@@ -31,33 +44,64 @@ const froedeUi = (() => {
   }
 
   const CSS = `
-    :host { all: initial; }
-    * { box-sizing: border-box; }
-    .ui, .strip, .panel, .toast, .confirm, .badge, .reopen {
-      --bg: #12122b; --field: #1e1e45; --hover: #2a2a5e; --line: #34346e;
-      --ink: #ececff; --soft: #d2d2f2; --brand: #6a5bff; --warn: #f5c451; --bad: #ff8095;
+    :host {
+      all: initial;
+      --bg: #ffffff; --field: #f1f1f8; --hover: #e6e6f3; --line: #d3d3e4;
+      --ink: #14142b; --soft: #4b4b6b; --brand: #4a37e6; --ok: #0b7a4b; --warn: #8a5a00; --bad: #c01d3c;
+      --shadow: 0 6px 22px rgba(20,20,43,.2);
       font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif;
       color: var(--ink);
     }
+    @media (prefers-color-scheme: dark) {
+      :host {
+        --bg: #1a1a38; --field: #26264f; --hover: #34346b; --line: #41417d;
+        --ink: #f0f0ff; --soft: #cfcff0; --brand: #8b7dff; --ok: #4fd8a0; --warn: #f5c451; --bad: #ff8095;
+        --shadow: 0 8px 26px rgba(0,0,0,.5);
+      }
+    }
+    * { box-sizing: border-box; }
     button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
     button:focus-visible, input:focus-visible, li:focus-visible { outline: 2px solid var(--brand); outline-offset: 1px; }
-    .icon { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--soft); flex: none; }
+    .icon { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: var(--soft); flex: none; position: relative; }
     .icon:hover { background: var(--hover); color: var(--ink); }
+    .icon.grip { cursor: grab; }
+    .icon.on { background: var(--hover); color: var(--brand); }
     .icon:disabled { opacity: .35; cursor: default; background: none; }
+
+    .bar {
+      position: fixed; z-index: 2147483646; display: flex; align-items: center; flex-wrap: wrap; gap: 2px;
+      padding: 3px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line);
+      box-shadow: var(--shadow); max-width: calc(100vw - 16px); width: max-content;
+    }
+    .bar .sep { width: 1px; height: 18px; background: var(--line); margin: 0 3px; flex: none; }
+    .bar .size { display: flex; align-items: center; gap: 0; }
+    .bar .size input { width: 38px; height: 28px; padding: 0; text-align: center; border-color: transparent; background: transparent; }
+    .bar .size input:hover, .bar .size input:focus { border-color: var(--line); background: var(--field); }
+    .bar .swatch input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; cursor: pointer; }
+    .bar .swatch { --c: currentColor; }
+    .bar .web { display: flex; align-items: center; gap: 4px; padding: 0 2px; }
+    .bar .web input { width: 230px; }
+    .bar .saved { display: inline-flex; align-items: center; gap: 3px; min-width: 62px; padding: 0 6px 0 4px; color: var(--ok); opacity: 0; flex: none; }
+    .bar .saved.show { opacity: 1; }
+    .pill {
+      position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 14px; transform: translateX(-50%); z-index: 2147483647;
+      display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--bg); color: var(--ok);
+      border: 1px solid var(--line); box-shadow: var(--shadow); pointer-events: none;
+    }
 
     .toast {
       position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 18px; transform: translateX(-50%); z-index: 2147483647;
       max-width: min(620px, calc(100vw - var(--left, 0px) - var(--right, 0px) - 24px)); width: max-content; padding: 10px 16px; border-radius: 10px;
-      background: var(--bg); font-size: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.4); pointer-events: none;
+      background: var(--bg); font-size: 14px; box-shadow: var(--shadow); border: 1px solid var(--line); pointer-events: none;
       text-wrap: pretty;
     }
     .toast.warn { color: var(--warn); }
     .toast.bad { color: var(--bad); }
 
     .handle {
-      position: fixed; width: 12px; height: 12px; z-index: 2147483645;
-      background: #f59e0b; border: 2px solid #1e1b4b; border-radius: 3px;
-      box-shadow: 0 1px 4px rgba(0,0,0,.5); cursor: nwse-resize;
+      position: fixed; width: 10px; height: 10px; z-index: 2147483645;
+      background: #fff; border: 1.5px solid #5b4bff; border-radius: 50%;
+      box-shadow: 0 0 0 1px rgba(0,0,0,.12); cursor: nwse-resize;
     }
     .handle.ne, .handle.sw { cursor: nesw-resize; }
     .guide { position: fixed; z-index: 2147483644; background: #e5006e; pointer-events: none; display: none; }
@@ -65,20 +109,21 @@ const froedeUi = (() => {
     .guide.h { height: 1px; }
     .badge {
       position: fixed; left: 16px; bottom: 16px; z-index: 2147483645; display: flex; align-items: center; gap: 2px;
-      padding: 4px; border-radius: 10px; background: var(--bg); box-shadow: 0 4px 16px rgba(0,0,0,.3);
+      padding: 4px; border-radius: 10px; background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow);
     }
 
     .confirm { position: fixed; inset: 0; z-index: 2147483647; background: rgba(15,12,41,.6); display: grid; place-items: center; }
-    .confirm > div { max-width: 420px; padding: 20px 22px; border-radius: 14px; background: var(--bg); font-size: 14px; box-shadow: 0 20px 50px rgba(0,0,0,.55); }
+    .confirm > div { max-width: 420px; padding: 20px 22px; border-radius: 14px; background: var(--bg); font-size: 14px; box-shadow: var(--shadow); border: 1px solid var(--line); }
     .confirm p { margin: 0 0 16px; }
     .confirm .actions { display: flex; gap: 8px; justify-content: flex-end; }
     .confirm button { padding: 8px 14px; border-radius: 8px; background: var(--field); }
     .confirm button:hover { background: var(--hover); }
-    .confirm button.main { background: #4f3fe8; color: #fff; }
+    .confirm button.main { background: var(--brand); color: #fff; }
+    @media (prefers-color-scheme: dark) { .confirm button.main { color: #14142b; } }
 
     .panel {
       position: fixed; z-index: 2147483646; width: 256px; padding: 14px; border-radius: 14px;
-      background: var(--bg); box-shadow: 0 16px 40px rgba(0,0,0,.45);
+      background: var(--bg); border: 1px solid var(--line); box-shadow: var(--shadow);
     }
     .panel.docked { top: 0; right: 0; bottom: 0; width: 264px; border-radius: 0; overflow-y: auto; box-shadow: none; border-left: 1px solid var(--line); padding: 14px 16px; }
     .panel header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; min-height: 28px; }
@@ -97,11 +142,11 @@ const froedeUi = (() => {
     input[type="number"]::-webkit-inner-spin-button { display: none; }
     input[type="color"] {
       appearance: none; width: 30px; height: 30px; padding: 0; flex: none; border-radius: 50%;
-      border: 2px solid rgba(255,255,255,.35); cursor: pointer; background: none; overflow: hidden;
+      border: 2px solid var(--line); cursor: pointer; background: none; overflow: hidden;
     }
     input[type="color"]::-webkit-color-swatch-wrapper { padding: 0; }
     input[type="color"]::-webkit-color-swatch { border: 0; border-radius: 50%; }
-    input[type="color"].none::-webkit-color-swatch { background: linear-gradient(135deg, #fff 46%, #e5006e 46% 54%, #fff 54%) !important; }
+    input[type="color"].none::-webkit-color-swatch { background: linear-gradient(135deg, var(--bg) 46%, #e5006e 46% 54%, var(--bg) 54%) !important; }
     input[type="checkbox"] { width: 18px; height: 18px; margin: 0; accent-color: var(--brand); cursor: pointer; flex: none; }
     .panel .tips { margin: 18px 0 0; padding: 0; list-style: none; color: var(--soft); display: grid; gap: 8px; text-wrap: pretty; }
     .panel .tips b { color: var(--ink); font-weight: 600; }
@@ -198,6 +243,26 @@ const froedeUi = (() => {
     toastTimer = window.setTimeout(() => toastEl?.remove(), ms ?? (kind === "info" ? 2600 : 6000));
   }
 
+  let pillEl: HTMLElement | null = null;
+  let pillTimer = 0;
+
+  /**
+   * A small "Saved" for when there is no toolbar to say it in (after a delete,
+   * say). Errors and warnings are the only things that get the big toast.
+   */
+  function pill(text: string): void {
+    if (!pillEl?.isConnected) {
+      pillEl = document.createElement("div");
+      pillEl.className = "pill";
+      pillEl.setAttribute("role", "status");
+      add(pillEl);
+    }
+    pillEl.innerHTML = `${icon("check")}<span></span>`;
+    pillEl.lastElementChild!.textContent = text;
+    clearTimeout(pillTimer);
+    pillTimer = window.setTimeout(() => pillEl?.remove(), 1500);
+  }
+
   /** The part of the window left between two columns, where messages go. */
   function setStage(left: number, right: number): void {
     root();
@@ -237,7 +302,7 @@ const froedeUi = (() => {
       };
       const cancel = document.createElement("button");
       cancel.type = "button";
-      cancel.textContent = "Cancel";
+      cancel.textContent = froedeI18n.t("Cancel");
       on(cancel, "click", () => done(null));
       actions.append(cancel);
       let first: HTMLButtonElement = cancel;
@@ -270,6 +335,7 @@ const froedeUi = (() => {
     innerTarget,
     dispatch,
     toast,
+    pill,
     setStage,
     button,
     icon,

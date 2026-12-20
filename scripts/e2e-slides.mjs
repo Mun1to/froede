@@ -88,8 +88,15 @@ async function open(example, { port, site = ".", root = ".", args = [], hash = "
     shot: async (name) => {
       if (shots) await page.screenshot({ path: path.join(shots, `${name}.png`) });
     },
-    /** Waits for the companion's answer, which froede always tells in a toast. */
+    /** Waits for the companion's answer: a toast, or the small "Saved" for the normal case. */
     said: async (text) => {
+      if (text === "saved to") {
+        const either = page.locator(`#froede-ui .toast:has-text("${text}"), #froede-ui .saved.show, #froede-ui .pill`).first();
+        await either.waitFor({ timeout: 5000 }).catch(() => {});
+        const toast = await page.locator("#froede-ui .toast").textContent({ timeout: 300 }).catch(() => null);
+        if (toast && toast.includes(text)) return toast;
+        return either.textContent({ timeout: 300 }).then((t) => `saved to ${t.trim()}`, () => null);
+      }
       const toast = page.locator("#froede-ui .toast", { hasText: text });
       await toast.waitFor({ timeout: 5000 }).catch(() => {});
       return page.locator("#froede-ui .toast").textContent({ timeout: 300 }).catch(() => null);
@@ -174,14 +181,15 @@ await section("deck", async () => {
   // What used to make the deck run away.
   await page.locator("css:light=.slide.active .lantern").click();
   check("a click on a drawing stays on the slide", await slide(), 1);
-  await page.locator("css:light=.slide.active h1").dblclick();
-  check("a title with a highlighted word opens", await page.locator("css:light=h1[contenteditable]").count(), 1);
+  await page.locator("css:light=.slide.active h1").click();
+  check("one click on a title with a highlighted word opens it for typing", await page.locator("css:light=h1[contenteditable]").count(), 1);
   await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Space");
+  await page.keyboard.press("PageDown");
   await page.locator("css:light=.slide.active h1").click({ position: { x: 30, y: 30 } });
   check("keys and clicks while typing stay in the text", [await slide(), await page.locator("css:light=h1[contenteditable]").count()], [1, 1]);
   await page.keyboard.press("Escape");
-  check("Esc puts the text back", await page.locator("css:light=.slide.active h1").innerHTML(), 'The city is <span class="lit">quieter</span> after ten.');
+  check("Esc leaves the text and keeps the piece selected", [await page.locator("css:light=h1[contenteditable]").count(), await page.locator("css:light=.slide.active h1.froede-selected").count()], [0, 1]);
+  check("the text is as it was", await page.locator("css:light=.slide.active h1").innerHTML(), 'The city is <span class="lit">quieter</span> after ten.');
   check("and writes nothing", deck.file() === original, true);
 
   // Text with a highlighted word, saved without touching the highlight.
@@ -189,7 +197,7 @@ await section("deck", async () => {
   await page.keyboard.type("calmer");
   await deck.shot("2-text");
   await page.keyboard.press("Enter");
-  check("text is saved", await deck.said("saved to"), (t) => /saved to index\.html/.test(t ?? ""));
+  check("text is saved, and says so in the bar", await deck.said("saved to"), (t) => /Saved/.test(t ?? ""));
   check(
     "only the word changed in the file",
     deck.file(),
@@ -205,7 +213,8 @@ await section("deck", async () => {
     '<h1 class="in">The city is <span class="lit">softer</span> after ten.</h1>');
 
   // Plain text.
-  await page.locator("css:light=.slide.active p").dblclick();
+  await page.locator("css:light=.slide.active p").click();
+  await page.keyboard.press("Control+a");
   await page.keyboard.type("Twelve people, one lantern.");
   await page.keyboard.press("Enter");
   await eventually("plain text is saved", () => deck.file(), (s) => s.includes('<p class="in" style="--i:2">Twelve people, one lantern.</p>'));
@@ -368,8 +377,16 @@ await section("page", async () => {
   const box = await h1.boundingBox();
   await h1.click({ position: { x: 20, y: 10 } });
   check("a click selects", await page.locator("css:light=h1.froede-selected").count(), 1);
+  check("and leaves the cursor in the text, ready to type", await page.locator("css:light=h1[contenteditable]").count(), 1);
+  const bar = await page.locator("#froede-ui .bar").boundingBox();
+  check("a small bar floats by it without covering it", bar.y + bar.height <= box.y || bar.y >= box.y + box.height, true);
+  check("and stays inside the window", [bar.x >= 0, bar.x + bar.width <= 1600, bar.y >= 0], [true, true, true]);
+  check("the big panel is not open until asked", await page.locator("#froede-ui .panel").count(), 0);
+  await page.locator('#froede-ui button[aria-label="More options"]').click();
   const panel = await page.locator("#froede-ui .panel").boundingBox();
-  check("the panel sits beside what is selected", panel.x, (x) => x >= box.x + box.width);
+  check("the panel opens beside what is selected", [panel.x >= box.x + box.width || panel.x + panel.width <= box.x || panel.y >= box.y + box.height, panel.x >= 0], [true, true]);
+  await page.locator('#froede-ui button[aria-label="More options"]').click();
+  check("and closes with the same button", await page.locator("#froede-ui .panel").count(), 0);
   await site.shot("6-page");
   await site.drag({ x: box.x + 20, y: box.y + 10 }, 30, 20);
   await eventually("moving is saved", () => site.file(), (s) => /<h1[^>]*translate: 30px 20px/.test(s));
@@ -439,27 +456,32 @@ export default function App() {
   const source = () => app.file("src/App.jsx");
   await browser.toggle(page);
 
-  await page.locator("css:light=p").dblclick();
+  await page.locator("css:light=p").click();
+  await page.keyboard.press("Control+a");
   await page.keyboard.type("Better words");
   await page.keyboard.press("Enter");
   await eventually("text", source, (s) => s.includes(">Better words</p>"));
+  await page.keyboard.press("Escape"); // the bar of the paragraph floats over the title
   const h1 = await page.locator("css:light=h1").boundingBox();
-  await page.mouse.dblclick(h1.x + 10, h1.y + h1.height / 2);
+  await page.mouse.dblclick(h1.x + 10, h1.y + h1.height / 2); // double click: the word under the pointer
   await page.keyboard.type("Good morning");
   await page.keyboard.press("Enter");
   await eventually("a title with bold words", source, (s) => s.includes("<h1>Good morning <b>there</b></h1>"));
 
   await page.locator("css:light=p").click();
-  await page.locator("#froede-ui .panel input[name=size]").fill("24");
+  await page.locator("#froede-ui .bar input[name=size]").fill("24");
   await page.keyboard.press("Enter");
   await eventually("a size written as a number", source, (s) => /fontSize: "?24(px")?/.test(s) && !s.includes("fontSize: 20"));
   await app.said("saved to");
   await page.keyboard.press("Control+z");
   await eventually("undo, with no reload of ours", source, (s) => s.includes("fontSize: 20") && s.includes("Better words"));
 
-  check("black is a colour", await page.locator("css:light=p").click().then(() => page.locator("#froede-ui .panel input[name=text]").getAttribute("class")), (c) => !c?.includes("none"));
+  await page.locator("css:light=p").click();
+  await page.locator('#froede-ui button[aria-label="More options"]').click();
+  check("black is a colour", await page.locator("#froede-ui .panel input[name=text]").getAttribute("class"), (c) => !c?.includes("none"));
+  await page.locator('#froede-ui button[aria-label="More options"]').click();
   await page.locator("css:light=li").nth(1).click();
-  await page.locator("#froede-ui .panel input[name=size]").fill("30");
+  await page.locator("#froede-ui .bar input[name=size]").fill("30");
   await page.keyboard.press("Enter");
   const dialog = page.locator("#froede-ui .confirm");
   check("a loop asks first", await dialog.locator("p").textContent(), (t) => /rendered 3 times/.test(t));

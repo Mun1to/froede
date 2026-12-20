@@ -7,6 +7,7 @@
 // first listener on `window`: while edit mode is on, what the user presses is
 // meant for froede, and a deck must not also take it as "next slide".
 (() => {
+  const t = froedeI18n.t;
   const STYLE_ID = "froede-style";
   const RESUME_KEY = "froede-resume";
   /**
@@ -88,8 +89,10 @@
     }
     froedeUi.toast(
       deck
-        ? `froede: ${deck.slides.length} slides. Click a piece to select it, double-click text to edit it, Esc to finish`
-        : "froede: click to select, drag to move, double-click text to edit, Esc to finish",
+        ? t("froede: {n} slides. Click a piece to select it and type on any text, drag to move, Esc to finish", {
+            n: deck.slides.length,
+          })
+        : t("froede: click anything to select it and type on any text, drag to move, Esc to finish"),
       "info",
       4600,
     );
@@ -108,7 +111,8 @@
     sessionStorage.removeItem(RESUME_KEY);
     window.removeEventListener("scroll", onViewChange, true);
     window.removeEventListener("resize", onResize);
-    froedeUi.toast("froede: edit mode off");
+    froedeToolbar.forget();
+    froedeUi.toast(t("froede: edit mode off"));
   }
 
   /**
@@ -202,11 +206,11 @@
     const style = document.createElement("style");
     style.id = STYLE_ID;
     style.textContent = `
-      .froede-hover { outline: 2px solid #6366f1 !important; outline-offset: 1px; cursor: pointer; }
-      .froede-selected, .froede-editing { outline: 2px solid #f59e0b !important; outline-offset: 1px; }
+      .froede-hover { outline: 1px solid rgba(91, 75, 255, .55) !important; outline-offset: 1px; cursor: pointer; }
+      .froede-selected, .froede-editing { outline: 1.5px solid #5b4bff !important; outline-offset: 1px; }
       .froede-editing { cursor: text; }
-      .froede-ok { outline: 2px solid #22c55e !important; outline-offset: 1px; }
-      .froede-err { outline: 2px solid #ef4444 !important; outline-offset: 1px; }
+      .froede-ok { outline: 1.5px solid #22a06b !important; outline-offset: 1px; }
+      .froede-err { outline: 1.5px solid #d93a55 !important; outline-offset: 1px; }
       ${froedeDeck.stillRule("html.froede-deck body")}
       html.froede-framed { overflow: hidden !important; }
       html.froede-framed body {
@@ -267,7 +271,10 @@
     if (response.ok) {
       flash(el, "froede-ok");
       const { text, warn } = savedWhere(response);
-      froedeUi.toast(`froede: ${text}`, warn ? "warn" : "info");
+      // Saving is the normal case, so it only gets a small "Saved" in the bar.
+      // The big message is for what has to be read.
+      if (warn || response.alsoSaved?.length) froedeUi.toast(`froede: ${text}`, warn ? "warn" : "info");
+      else if (!froedeToolbar.saved()) froedeUi.pill(t("Saved"));
     } else {
       revert();
       flash(el, "froede-err");
@@ -299,6 +306,7 @@
         const finished = drag;
         drag = null;
         finished.up(event as MouseEvent);
+        reposition?.();
       }
       return;
     }
@@ -324,7 +332,10 @@
       else onKeyDown(event as KeyboardEvent);
     } else if (type === "mousedown") onMouseDown(event as MouseEvent);
     else if (type === "click") onClick(event as MouseEvent);
-    else if (type === "dblclick") onDblClick(event as MouseEvent);
+    else if (type === "dblclick") {
+      event.stopImmediatePropagation();
+      if (textEdit) trimWordSelection();
+    }
 
     const presses = MOUSE.has(type) || type === "keyup" || type === "keypress" || type === "wheel";
     if (presses && (textEdit || deck?.kind === "single" || drag)) event.stopImmediatePropagation();
@@ -610,6 +621,10 @@
         void stepHistory(letter === "y" || event.shiftKey ? "froede-redo" : "froede-undo");
         return true;
       }
+      if (letter === "d" && selectedEl && !isReactPage()) {
+        duplicateSelected(selectedEl);
+        return true;
+      }
       if (letter === "d" && canReorder() && !selectedEl) {
         void slideOp("duplicate", activeSlide);
         return true;
@@ -693,9 +708,18 @@
       return;
     }
     if (textEdit) return;
-    const el = selectableEl(event.target);
-    if (el) select(el);
-    else if (deck) deselect(); // a click on the bare slide
+    const picked = selectableEl(event.target);
+    if (!picked) {
+      if (deck) deselect(); // a click on the bare slide
+      return;
+    }
+    // One click selects AND leaves the cursor where it landed, ready to type.
+    const owner = textOwner(picked);
+    const target = owner && targetOrExplain(owner);
+    if (owner && target) {
+      select(owner);
+      if (selectedEl === owner) startTextEdit(owner, target, event);
+    } else select(picked);
   }
 
   function onMouseDown(event: MouseEvent): void {
@@ -706,12 +730,12 @@
     }
     if (event.button !== 0 || !(event.target instanceof Node)) return;
     if (selectedEl?.contains(event.target)) startMove(event, selectedEl);
-    else if (deck?.kind === "single") {
-      // Nothing scrolls or gets highlighted on a slide, so a piece can be
-      // dragged in one go without clicking it first.
+    else {
+      // Pressing on something and dragging moves it in one go, without
+      // selecting it first. A press that does not move is a click (below).
       const el = selectableEl(event.target);
       if (el) startMove(event, el);
-      event.preventDefault();
+      if (deck?.kind === "single") event.preventDefault();
     }
   }
 
@@ -1102,6 +1126,9 @@
     return document.documentElement.classList.contains("froede-framed");
   }
 
+  /** Whether the full panel is open next to the bar (the "..." button). */
+  let panelOpen = false;
+
   function showSelection(el: HTMLElement, target: FroedeEditTarget): void {
     const corners: Corner[] = ["nw", "ne", "sw", "se"];
     const handles = corners.map((corner) => {
@@ -1111,9 +1138,12 @@
       froedeUi.add(handle);
       return handle;
     });
-    const panel = buildPanel(el, target);
-    froedeUi.add(panel);
-    overlay = [...handles, panel];
+    const bar = froedeToolbar.create(barSpec(el, target));
+    froedeUi.add(bar.el);
+    // A deck keeps the full panel in its column; a page opens it on request.
+    const panel = docked() || panelOpen ? buildPanel(el, target) : null;
+    if (panel) froedeUi.add(panel);
+    overlay = [...handles, bar.el, ...(panel ? [panel] : [])];
     reposition = () => {
       const r = el.getBoundingClientRect();
       // On something small they would sit on the very text being resized.
@@ -1126,26 +1156,125 @@
       ];
       syncFields(el);
       handles.forEach((handle, i) => {
-        handle.style.left = `${spots[i]![0]! - 6}px`;
-        handle.style.top = `${spots[i]![1]! - 6}px`;
+        handle.style.left = `${spots[i]![0]! - 5}px`;
+        handle.style.top = `${spots[i]![1]! - 5}px`;
       });
-      if (docked()) return;
-      const { offsetWidth: width, offsetHeight: height } = panel;
       const min = deck && strip && !stripHidden ? strip.width + 8 : 8;
+      const placed = bar.place(
+        r,
+        { left: min, right: innerWidth - (docked() ? PANEL_WIDTH : 0) - 8, top: 8, bottom: innerHeight - 8 },
+        drag !== null,
+      );
+      if (!panel || docked()) return;
+      const { offsetWidth: width, offsetHeight: height } = panel;
       // Beside it if there is room, where it hides the least of the page;
-      // under or over it otherwise.
+      // under or over it otherwise, never on the bar.
       const right = r.right + 14;
       const left = r.left - width - 14;
       const beside = right + width < innerWidth - 8 ? right : left > min ? left : null;
       let top = Math.min(r.top, innerHeight - height - 8);
       if (beside === null) {
-        const below = r.bottom + 12;
-        top = below + height < innerHeight - 8 ? below : r.top - height - 12;
+        const below = (placed.side === "below" ? placed.bottom : r.bottom) + 12;
+        const over = (placed.side === "above" ? placed.top : r.top) - height - 12;
+        top = below + height < innerHeight - 8 ? below : over;
       }
       panel.style.left = `${beside ?? Math.max(min, Math.min(r.left, innerWidth - width - 16))}px`;
       panel.style.top = `${Math.max(8, top)}px`;
     };
     reposition();
+  }
+
+  const BLOCKED_STYLES = /^(IMG|VIDEO|CANVAS|IFRAME|AUDIO)$/;
+
+  /** What the small bar offers for this element: only what applies to it. */
+  function barSpec(el: HTMLElement, target: FroedeEditTarget): Parameters<typeof froedeToolbar.create>[0] {
+    const computed = getComputedStyle(el);
+    const drawing = el instanceof SVGElement;
+    const textual = !drawing && !BLOCKED_STYLES.test(el.tagName);
+    const spec: Parameters<typeof froedeToolbar.create>[0] = {
+      remove: () => deleteSelected(el),
+      grip(event) {
+        textEdit?.commit();
+        startMove(event, el);
+      },
+    };
+    if (textual) {
+      const previousSize = el.style.getPropertyValue("font-size");
+      spec.size = {
+        value: Math.round(parseFloat(computed.fontSize) || 16),
+        set(px, final) {
+          if (!final) {
+            el.style.setProperty("font-size", `${px}px`);
+            reposition?.();
+          } else commitStyle(el, target, "fontSize", `${px}px`, previousSize);
+        },
+      };
+      spec.bold = {
+        on: parseInt(computed.fontWeight, 10) >= 600,
+        toggle: () =>
+          commitStyle(el, target, "fontWeight", parseInt(computed.fontWeight, 10) >= 600 ? "normal" : "bold"),
+      };
+      spec.text = colorSpec(el, target, "color");
+      const aligned = computed.textAlign;
+      spec.align = {
+        value: aligned === "center" ? "center" : aligned === "right" || aligned === "end" ? "right" : "left",
+        set: (value) => commitStyle(el, target, "textAlign", value),
+      };
+    }
+    if (!BLOCKED_STYLES.test(el.tagName) || el.tagName === "IMG") spec.fill = colorSpec(el, target, "backgroundColor");
+    if (el.tagName === "A") {
+      spec.link = { value: el.getAttribute("href") ?? "", set: (v) => commitAttrValue(el, target, "href", v) };
+    }
+    if (el.tagName === "IMG") {
+      spec.image = { value: el.getAttribute("src") ?? "", set: (v) => commitAttrValue(el, target, "src", v) };
+    }
+    if (!isReactPage()) spec.duplicate = () => duplicateSelected(el);
+    if (!docked()) {
+      spec.more = {
+        open: panelOpen,
+        toggle() {
+          panelOpen = !panelOpen;
+          refreshPanel();
+        },
+      };
+    }
+    return spec;
+  }
+
+  function colorSpec(
+    el: HTMLElement,
+    target: FroedeEditTarget,
+    key: "color" | "backgroundColor",
+  ): NonNullable<Parameters<typeof froedeToolbar.create>[0]["text"]> {
+    const property = cssPropFor(key);
+    const current = getComputedStyle(el).getPropertyValue(property);
+    const previous = el.style.getPropertyValue(property);
+    return {
+      value: toHex(current),
+      none: isTransparent(current),
+      live: (value) => el.style.setProperty(property, value),
+      commit: (value) => commitStyle(el, target, key, value, previous),
+    };
+  }
+
+  /** Puts a copy of the selected piece right after it, and selects the copy. */
+  function duplicateSelected(el: HTMLElement): void {
+    const target = targetOrExplain(el);
+    if (!target) return;
+    deselect();
+    clearHover();
+    const copy = el.cloneNode(true) as HTMLElement;
+    for (const node of [copy, ...copy.querySelectorAll<HTMLElement>("*")]) {
+      node.classList.remove("froede-selected", "froede-hover", "froede-editing", "froede-ok", "froede-err");
+      if (node.getAttribute("class") === "") node.removeAttribute("class");
+    }
+    el.after(copy);
+    void (async () => {
+      const ok = await save(el, { kind: "froede-duplicate", target, previousTag: el.localName }, () =>
+        copy.remove(),
+      );
+      if (ok) select(copy);
+    })();
   }
 
   function refreshPanel(): void {
@@ -1163,14 +1292,14 @@
     for (const piece of overlay) piece.remove();
     overlay = [];
     const target = resolveTarget(slide);
-    const panel = newPanel(`Slide ${activeSlide + 1} of ${deck!.slides.length}`);
+    const panel = newPanel(t("Slide {n} of {m}", { n: activeSlide + 1, m: deck!.slides.length }));
     if (target) panel.append(colorSection(slide, target));
     const tips = document.createElement("ul");
     tips.className = "tips";
     tips.innerHTML = `
-      <li><b>Click</b> to select, <b>drag</b> to move</li>
-      <li><b>Double-click</b> to change a text</li>
-      <li><b>Esc</b> to finish</li>`;
+      <li>${t("<b>Click</b> to select and type, <b>drag</b> to move")}</li>
+      <li>${t("<b>Esc</b> leaves the text, <b>Esc</b> again lets go")}</li>
+      <li>${t("<b>Ctrl+Z</b> undoes the last change")}</li>`;
     panel.append(tips);
     froedeUi.add(panel);
     overlay = [panel];
@@ -1400,14 +1529,26 @@
     name: FroedeAttrName,
     input: HTMLInputElement,
   ): void {
+    commitAttrValue(el, target, name, input.value, (previous) => {
+      input.value = previous;
+    });
+  }
+
+  function commitAttrValue(
+    el: HTMLElement,
+    target: FroedeEditTarget,
+    name: FroedeAttrName,
+    newValue: string,
+    onRevert?: (previous: string) => void,
+  ): void {
     const previousValue = el.getAttribute(name) ?? "";
-    const newValue = input.value;
     if (newValue === previousValue) return;
     el.setAttribute(name, newValue);
     const revert = (): void => {
       if (previousValue) el.setAttribute(name, previousValue);
       else el.removeAttribute(name);
-      input.value = previousValue;
+      onRevert?.(previousValue);
+      refreshPanel();
     };
     void guardShared(
       el,
@@ -1561,27 +1702,7 @@
     };
   }
 
-  // ---- text editing (double-click) ------------------------------------------
-
-  function onDblClick(event: MouseEvent): void {
-    if (textEdit) return;
-    const picked = selectableEl(event.target);
-    if (!picked) return;
-    event.preventDefault();
-    event.stopImmediatePropagation();
-    const el = textOwner(picked);
-    if (!el) {
-      if ((picked.textContent ?? "").trim() !== "" && picked.children.length > 0) {
-        froedeUi.toast("froede: double-click right on the words you want to change");
-      }
-      return;
-    }
-    const target = targetOrExplain(el);
-    if (!target) return;
-    deselect();
-    clearHover();
-    startTextEdit(el, target, event);
-  }
+  // ---- text editing (click and type) -----------------------------------------
 
   /** The child nodes of every element inside, to put them back as they were. */
   function snapshot(el: HTMLElement): () => void {
@@ -1622,20 +1743,37 @@
     return { nodes, runs };
   }
 
-  /** Selects the word at a point, without the space after it. */
-  function selectWordAt(el: HTMLElement, x: number, y: number): void {
-    const caret = document.caretRangeFromPoint(x, y);
+  /** Puts the cursor where the pointer landed, or at the end if that is not in the text. */
+  function placeCaret(el: HTMLElement, x: number, y: number): void {
     const selection = window.getSelection();
-    if (!caret || !selection || !el.contains(caret.startContainer)) return;
-    const node = caret.startContainer;
-    if (node instanceof Text) {
-      const before = node.data.slice(0, caret.startOffset).match(/[\p{L}\p{N}'’_-]*$/u)![0].length;
-      const after = node.data.slice(caret.startOffset).match(/^[\p{L}\p{N}'’_-]*/u)![0].length;
-      caret.setEnd(node, caret.startOffset + after);
-      caret.setStart(node, caret.startOffset - before);
-    }
+    if (!selection) return;
+    const caret = document.caretRangeFromPoint(x, y);
     selection.removeAllRanges();
-    selection.addRange(caret);
+    if (caret && el.contains(caret.startContainer)) {
+      caret.collapse(true);
+      selection.addRange(caret);
+    } else {
+      selection.selectAllChildren(el);
+      selection.collapseToEnd();
+    }
+  }
+
+  /**
+   * Double-clicking a word on Windows selects the space after it too, so typing
+   * over it glued the next word on. The word alone is what was meant.
+   */
+  function trimWordSelection(): void {
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : null;
+    if (!selection || !range || range.collapsed) return;
+    const node = range.endContainer;
+    if (!(node instanceof Text)) return;
+    let end = range.endOffset;
+    while (end > 0 && /[ \t\n\u00a0]/.test(node.data[end - 1]!) && !(node === range.startContainer && end <= range.startOffset + 1)) end--;
+    if (end === range.endOffset) return;
+    range.setEnd(node, end);
+    selection.removeAllRanges();
+    selection.addRange(range);
   }
 
   const HOLDER = "\u200b";
@@ -1731,21 +1869,21 @@
     }
     el.focus({ preventScroll: true });
     const selection = window.getSelection();
-    if (rich) {
-      // The word under the pointer: selecting everything would make the first
-      // key wipe out the highlighted parts.
-      selectWordAt(el, event.clientX, event.clientY);
-      el.addEventListener("beforeinput", onBeforeInput);
-    } else selection?.selectAllChildren(el);
+    placeCaret(el, event.clientX, event.clientY);
+    if (rich) el.addEventListener("beforeinput", onBeforeInput);
+    const regrow = (): void => reposition?.();
+    el.addEventListener("input", regrow);
 
     const finish = (): void => {
       textEdit = null;
       el.removeEventListener("blur", commit, true);
       el.removeEventListener("beforeinput", onBeforeInput);
+      el.removeEventListener("input", regrow);
       el.removeAttribute("contenteditable");
       el.classList.remove("froede-editing");
       selection?.removeAllRanges();
       el.blur();
+      reposition?.();
     };
     const normalize = (s: string): string => s.replace(/\s+/g, " ").trim();
     const commit = (): void => {
@@ -1807,8 +1945,10 @@
       event.preventDefault();
       textEdit?.commit();
     } else if (event.key === "Escape") {
+      // Out of the text, keeping what was typed; the piece stays selected and
+      // a second Esc lets go of it. Ctrl+Z is there for a change of mind.
       event.preventDefault();
-      textEdit?.cancel();
+      textEdit?.commit();
     }
   }
 
