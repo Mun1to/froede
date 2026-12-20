@@ -16,7 +16,7 @@ A lightweight toolkit for editing the code behind a running web page or app by c
 
 </div>
 
-<p align="center"><img src="docs/screenshots/panel-select.png" alt="Selecting an element shows resize handles and a property panel"></p>
+<p align="center"><img src="docs/screenshots/click-and-type.png" alt="A paragraph being edited on a bakery page, with a small bar next to it: size, bold, colours, alignment, duplicate, delete, and a Saved mark"></p>
 
 ## How it works
 
@@ -65,6 +65,14 @@ Browser (Chrome/Edge)                     Your machine
 <td width="50%"></td>
 </tr>
 </table>
+
+## Click and type
+
+- **One click and you are writing.** The cursor lands where you clicked. Esc leaves the text, Esc again lets the piece go.
+- **A small bar next to the piece, with only what applies to it:** size, bold, colours, alignment, link, image, duplicate, delete. "..." opens the full panel. It moves aside so it does not cover what is around it.
+- **It saves by itself** and says so in the bar. Ctrl+Z takes back any change.
+- **A loose `.html` file works too**, opened with a double click: no server, no companion, nothing to install in the project. Turn on "Allow access to file URLs" for froede in `chrome://extensions`, choose the file once, and every change goes into it.
+- **Light or dark, English or Spanish**, following your browser.
 
 ## Presentations
 

@@ -16,7 +16,7 @@ Un toolkit ligero para editar el código detrás de una web o app en ejecución 
 
 </div>
 
-<p align="center"><img src="docs/screenshots/panel-select.png" alt="Al seleccionar un elemento aparecen tiradores de redimensión y un panel de propiedades"></p>
+<p align="center"><img src="docs/screenshots/click-and-type.png" alt="Un párrafo editándose en la página de una panadería, con una barra pequeña al lado: tamaño, negrita, colores, alineación, duplicar, borrar y la marca de guardado"></p>
 
 ## Cómo funciona
 
@@ -53,6 +53,14 @@ Un toolkit ligero para editar el código detrás de una web o app en ejecución 
 <td width="50%"></td>
 </tr>
 </table>
+
+## Haz clic y escribe
+
+- **Un clic y ya estás escribiendo.** El cursor cae donde has pulsado. Esc sale del texto, y otro Esc suelta la pieza.
+- **Una barra pequeña al lado de la pieza, solo con lo que le sirve:** tamaño, negrita, colores, alineación, enlace, imagen, duplicar y borrar. «...» abre el panel entero. Se aparta para no tapar lo que hay alrededor.
+- **Se guarda solo** y lo dice en la barra. Ctrl+Z deshace cualquier cambio.
+- **También sirve un archivo `.html` suelto**, abierto con doble clic: sin servidor, sin companion y sin instalar nada en el proyecto. Activa «Permitir acceso a URL de archivo» para froede en `chrome://extensions`, elige el archivo una vez y cada cambio va a él.
+- **Claro u oscuro, en español o en inglés**, según tu navegador.
 
 ## Presentaciones
 

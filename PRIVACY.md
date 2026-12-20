@@ -1,8 +1,8 @@
 # Privacy Policy
 
-**Last updated: 2026-07-18**
+**Last updated: 2026-12-20**
 
-froede is a browser extension and local command-line tool for editing the source code behind a page you are running on `localhost`. This policy covers the froede browser extension specifically, since that is the piece submitted to the Chrome Web Store.
+froede is a browser extension and local command-line tool for editing the source code behind a page you are running on `localhost`, or an `.html` file you have opened from your own disk. This policy covers the froede browser extension specifically, since that is the piece submitted to the Chrome Web Store.
 
 ## Data collection
 
@@ -17,9 +17,18 @@ The extension uses two permissions:
 
 The extension also opens a WebSocket connection to `127.0.0.1` (your own machine, never a remote host) to talk to the froede companion process you started yourself with `npx froede`. That connection carries the DOM selection and edit content needed to write your change into your source file - it never leaves your computer.
 
+### Files opened from your disk
+
+Editing a loose `.html` file is off until you turn on "Allow access to file URLs" for froede in your browser and choose that file yourself. From then on the extension keeps, in your browser's own storage and only on your device:
+
+- permission to read and write **that one file**, which your browser may ask you to confirm again from time to time and which you can withdraw at any moment in the browser;
+- the last text froede saved in it and your latest changes, so undo works after a reload.
+
+Nothing about the file leaves your computer. Removing the extension deletes all of it.
+
 ## Content scripts
 
-The extension's content script only runs on `http://localhost/*` and `http://127.0.0.1/*` pages - the projects you are actively developing. It does not run on, read, or interact with any other website you visit.
+The extension's content script only runs on `http://localhost/*` and `http://127.0.0.1/*` pages - the projects you are actively developing - and, if you turn on "Allow access to file URLs", on `.html` and `.htm` files opened from your own disk. It does not run on, read, or interact with any other website you visit.
 
 ## Third parties
 
