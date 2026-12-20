@@ -91,7 +91,7 @@ check(
 );
 
 // --- undo / redo ----------------------------------------------------------
-const { EditHistory } = await load("history.js");
+const { EditHistory, writeWhole } = await load("history.js");
 const histDir = await mkdtemp(path.join(os.tmpdir(), "froede-history-"));
 try {
   const fileA = path.join(histDir, "a.txt");
@@ -161,6 +161,27 @@ try {
     empty = true;
   }
   check("undo on an empty history fails cleanly", empty);
+
+  // Autosave writes all the time: whoever reads in between must never find the file empty.
+  const busy = path.join(histDir, "busy.html");
+  const long = `<div>${"long ".repeat(4000)}</div>`;
+  const short = "<div>short</div>";
+  await writeFile(busy, long);
+  let writing = true;
+  let reads = 0;
+  let blank = 0;
+  const reader = (async () => {
+    while (writing) {
+      reads++;
+      if (!(await read(busy)).startsWith("<div>")) blank++;
+    }
+  })();
+  for (let i = 0; i < 300; i++) await writeWhole(busy, i % 2 ? long : short);
+  writing = false;
+  await reader;
+  check("a file being saved is never read empty", reads > 20 && blank === 0, { reads, blank });
+  await writeWhole(busy, short);
+  check("a shorter text leaves nothing of the longer one behind", (await read(busy)) === short);
 
   const h4 = new EditHistory();
   h4.begin();

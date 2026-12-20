@@ -102,7 +102,7 @@ export class EditHistory {
     }
 
     for (const change of entry.changes) {
-      await fs.writeFile(change.file, wanted(change), "utf8");
+      await writeWhole(change.file, wanted(change));
     }
 
     from.pop();
@@ -114,6 +114,27 @@ export class EditHistory {
 export const history = new EditHistory();
 
 /**
+ * Replaces a file's content without ever leaving it empty. fs.writeFile cuts the
+ * file to nothing first and fills it afterwards, so a dev server (or anything
+ * else reading at that moment) could see a blank page; with autosave that
+ * moment comes often. Writing over the old bytes and trimming the tail keeps
+ * the same file too: permissions, links and watchers are untouched.
+ */
+export async function writeWhole(file: string, text: string): Promise<void> {
+  const bytes = Buffer.from(text, "utf8");
+  const handle = await fs.open(file, "r+");
+  try {
+    let at = 0;
+    while (at < bytes.length) {
+      at += (await handle.write(bytes, at, bytes.length - at, at)).bytesWritten;
+    }
+    await handle.truncate(bytes.length);
+  } finally {
+    await handle.close();
+  }
+}
+
+/**
  * Writes a file and records how to put it back. Every target write goes
  * through here, so undo replays the exact previous bytes.
  */
@@ -122,6 +143,6 @@ export async function writeTracked(
   before: string,
   after: string,
 ): Promise<void> {
-  await fs.writeFile(absFile, after, "utf8");
+  await writeWhole(absFile, after);
   history.record({ file: absFile, before, after });
 }
