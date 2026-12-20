@@ -9,7 +9,7 @@ import {
   type EditTarget,
   type ServerMessage,
 } from "froede-protocol";
-import { publicErrorMessage } from "./errors.js";
+import { FroedeError, publicErrorMessage } from "./errors.js";
 import {
   createPairingPrompt,
   extensionIdFromOrigin,
@@ -29,6 +29,7 @@ import {
   applyStaticAttrEdit,
   applyStaticContentEdit,
   applyStaticDelete,
+  applyStaticDuplicate,
   applyStaticStyleEdit,
   applyStaticTextEdit,
   locatePage,
@@ -52,6 +53,7 @@ const EDIT_LABELS: Record<string, string> = {
   "write-style": "style change",
   "write-attr": "attribute change",
   "delete-element": "delete",
+  "duplicate-element": "duplicate",
   "write-content": "text edit",
   "slide-op": "slide change",
 };
@@ -284,6 +286,9 @@ export async function startServer(options: {
     const { target } = msg;
     if (target.kind === "react") {
       const at = { root: options.root, ...target };
+      if (msg.type === "duplicate-element") {
+        throw new FroedeError("duplicating is not available on React pages yet");
+      }
       if (msg.type === "write-text") await applyReactTextEdit({ ...msg, ...at });
       else if (msg.type === "write-content") await applyReactContentEdit({ ...msg, ...at });
       else if (msg.type === "write-style") await applyReactStyleEdit({ ...msg, ...at });
@@ -292,7 +297,8 @@ export async function startServer(options: {
       return;
     }
     const at = { root: siteRoot, ...target };
-    if (msg.type === "write-text") await applyStaticTextEdit({ ...msg, ...at });
+    if (msg.type === "duplicate-element") await applyStaticDuplicate({ ...msg, ...at });
+    else if (msg.type === "write-text") await applyStaticTextEdit({ ...msg, ...at });
     else if (msg.type === "write-content") await applyStaticContentEdit({ ...msg, ...at });
     else if (msg.type === "write-style") await applyStaticStyleEdit({ ...msg, ...at });
     else if (msg.type === "write-attr") await applyStaticAttrEdit({ ...msg, ...at });

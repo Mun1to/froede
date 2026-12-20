@@ -27,6 +27,7 @@ type FroedeStyleEdits = Partial<{
   transform: string;
   translate: string;
   display: string;
+  textAlign: string;
 }>;
 
 /** Mirrors packages/protocol ContentToken - keep in sync by hand. */
@@ -77,6 +78,11 @@ type FroedeRuntimeMessage =
     }
   | {
       kind: "froede-delete";
+      target: FroedeEditTarget;
+      previousTag: string;
+    }
+  | {
+      kind: "froede-duplicate";
       target: FroedeEditTarget;
       previousTag: string;
     }

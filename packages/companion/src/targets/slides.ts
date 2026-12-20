@@ -1,9 +1,8 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
-import { FroedeError } from "../errors.js";
 import { resolveInsideRoot } from "../fsGuard.js";
 import { writeTracked } from "../history.js";
-import { escapeHtmlAttr, withoutSpaces } from "../text.js";
+import { FroedeError, escapeHtmlAttr, withoutSpaces } from "froede-html-edit";
 import {
   descendants,
   elementChildren,

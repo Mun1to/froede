@@ -36,6 +36,7 @@
   ],
   "dependencies": {
     "@babel/parser": "^7.26.0",
+    "froede-html-edit": "workspace:*",
     "froede-protocol": "workspace:*",
     "magic-string": "^0.30.0",
     "parse5": "^7.2.0",

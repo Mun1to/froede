@@ -1,0 +1,32 @@
+{
+  "name": "froede-html-edit",
+  "version": "0.6.0",
+  "description": "Changes the exact piece of an HTML file an edit points at, leaving every other byte alone. Shared by the froede companion and the extension.",
+  "license": "MIT",
+  "author": "Mun1to",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Mun1to/froede.git",
+    "directory": "packages/html-edit"
+  },
+  "homepage": "https://github.com/Mun1to/froede#readme",
+  "bugs": "https://github.com/Mun1to/froede/issues",
+  "dependencies": {
+    "parse5": "^7.2.0"
+  }
+}

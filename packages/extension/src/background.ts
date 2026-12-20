@@ -183,6 +183,8 @@
         return { ...message, type: "write-style", kind: undefined };
       case "froede-write-attr":
         return { ...message, type: "write-attr", kind: undefined };
+      case "froede-duplicate":
+        return { ...message, type: "duplicate-element", kind: undefined };
       case "froede-delete":
         return { ...message, type: "delete-element", kind: undefined };
       case "froede-slide-op":

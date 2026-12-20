@@ -3,11 +3,15 @@ import path from "node:path";
 import { parse } from "@babel/parser";
 import MagicString from "magic-string";
 import type { ContentToken } from "froede-protocol";
-import { sameCssValue } from "../cssValue.js";
-import { FroedeError } from "../errors.js";
 import { resolveInsideRoot } from "../fsGuard.js";
 import { writeTracked } from "../history.js";
-import { deleteRangeOnItsLine, escapeJsxAttr, normalizeText } from "../text.js";
+import {
+  FroedeError,
+  deleteRangeOnItsLine,
+  escapeJsxAttr,
+  normalizeText,
+  sameCssValue,
+} from "froede-html-edit";
 
 interface AstNode {
   type: string;

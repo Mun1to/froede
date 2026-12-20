@@ -104,6 +104,7 @@ const TRANSLATE_PROPERTY = new RegExp(`^${TRANSLATE_AXIS} ${TRANSLATE_AXIS}$`);
 // `transform`/`translate` do nothing on an inline box, so moving a standalone
 // link or badge needs this one display value alongside. No other is accepted.
 const DISPLAY = /^inline-block$/;
+const TEXT_ALIGN = /^(left|center|right|justify)$/;
 
 export const StyleEdits = z
   .object({
@@ -126,6 +127,7 @@ export const StyleEdits = z
     transform: z.string().regex(TRANSLATE).optional(),
     translate: z.string().regex(TRANSLATE_PROPERTY).optional(),
     display: z.string().regex(DISPLAY).optional(),
+    textAlign: z.string().regex(TEXT_ALIGN).optional(),
   })
   .strict()
   .refine((obj) => Object.keys(obj).length > 0, "at least one style property required");
@@ -186,6 +188,19 @@ export const DeleteElementRequest = z.object({
   previousTag: z.string().min(1).max(64),
 });
 export type DeleteElementRequest = z.infer<typeof DeleteElementRequest>;
+
+/**
+ * Puts a copy of an element right after it (static pages only: in a React
+ * file the same line may render many elements, and copying it is a refactor).
+ */
+export const DuplicateElementRequest = z.object({
+  type: z.literal("duplicate-element"),
+  requestId: z.string().min(1).max(100),
+  target: EditTarget,
+  /** Same drift guard as delete: the tag the client believes is there. */
+  previousTag: z.string().min(1).max(64),
+});
+export type DuplicateElementRequest = z.infer<typeof DuplicateElementRequest>;
 
 /**
  * Text with inline elements inside (`Ship it <b>today</b>, not later`). The
@@ -292,6 +307,7 @@ export const ClientMessage = z
     WriteStyleRequest,
     WriteAttrRequest,
     DeleteElementRequest,
+    DuplicateElementRequest,
     WriteContentRequest,
     SlideOpRequest,
     PageInfoRequest,

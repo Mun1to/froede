@@ -17,8 +17,9 @@ const { applyReactContentEdit, applyReactStyleEdit, applyReactTextEdit } =
   await load("targets/reactSource.js");
 const { findGenerator, saveAtSource } = await load("origin.js");
 const { history } = await load("history.js");
-const { sameCssValue } = await load("cssValue.js");
-const { patchStyleAttr } = await load("styleAttr.js");
+const { sameCssValue, patchStyleAttr } = await import(
+  pathToFileURL(path.join(repo, "packages", "html-edit", "dist", "index.js")).href
+);
 
 let failures = 0;
 function check(name, condition, detail = "") {
