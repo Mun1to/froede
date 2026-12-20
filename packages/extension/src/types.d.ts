@@ -94,7 +94,11 @@ type FroedeRuntimeMessage =
       tokens: FroedeContentToken[];
     }
   | { kind: "froede-slide-op"; slide: FroedeSlideOp }
-  | { kind: "froede-page-info"; urlPath: string }
+  | { kind: "froede-page-info"; urlPath: string; fingerprint?: string }
+  /** content/popup -> background: open the window where the user picks the file (loose files only). */
+  | { kind: "froede-open-picker"; url?: string; tabId?: number }
+  /** files.html -> background: a file was chosen or allowed for this page. */
+  | { kind: "froede-file-chosen"; tabId: number }
   | { kind: "froede-undo" }
   | { kind: "froede-redo" }
   | { kind: "froede-test" }
@@ -105,7 +109,9 @@ type FroedeRuntimeMessage =
 type FroedeContentMessage =
   | { kind: "froede-toggle" }
   /** Read edit mode without flipping it, so the popup can open in sync. */
-  | { kind: "froede-state" };
+  | { kind: "froede-state" }
+  /** A file was just chosen or allowed: check this page against it again. */
+  | { kind: "froede-resync" };
 
 interface FroedeWriteResponse {
   ok: boolean;
@@ -120,6 +126,12 @@ interface FroedeWriteResponse {
   /** Steps available in each direction, for the overlay's history badge. */
   undoDepth?: number;
   redoDepth?: number;
+  /** Loose files only: what the user has to do before anything can be saved. */
+  needsFile?: boolean;
+  needsPermission?: boolean;
+  wrongFile?: boolean;
+  /** The file changed outside froede: nothing was written. */
+  changed?: boolean;
 }
 
 interface FroedeTestResponse {
@@ -140,4 +152,13 @@ interface FroedePageInfo {
   site?: string;
   undoDepth?: number;
   redoDepth?: number;
+  /** "file" when the page is a loose file saved through the browser. */
+  mode?: "file";
+  needsFile?: boolean;
+  needsPermission?: boolean;
+  wrongFile?: boolean;
+  changed?: boolean;
 }
+
+/** Defined by dist/fingerprint.js, bundled from froede-html-edit/summary. */
+declare const froedeFingerprint: { summarize(tags: string[], text: string): string };

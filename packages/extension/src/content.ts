@@ -68,6 +68,7 @@
         sendResponse({ enabled: picking });
       }
       if (message.kind === "froede-state") sendResponse({ enabled: picking });
+      if (message.kind === "froede-resync" && picking) void connect();
     },
   );
 
@@ -177,13 +178,16 @@
     const info = await send<FroedePageInfo>({
       kind: "froede-page-info",
       urlPath: location.pathname,
+      fingerprint: isLooseFile() ? fingerprint() : undefined,
     });
     if (!picking) return;
+    if (!info.ok && askForFile(info)) return;
     if (!info.ok) {
       froedeUi.toast(`froede: edits to this page cannot be saved yet. ${info.error}`, "bad", 9000);
       return;
     }
     showDepth(info.undoDepth, info.redoDepth);
+    if (info.mode === "file") froedeUi.pill(t("Ready: saving into {name}", { name: info.file ?? "the file" }));
     if (!info.generatedBy) return;
     const note = {
       generatedBy: info.generatedBy,
@@ -199,6 +203,61 @@
         8000,
       );
     }
+  }
+
+  /** A page opened straight from the disk, not served by anything. */
+  function isLooseFile(): boolean {
+    return location.protocol === "file:";
+  }
+
+  /**
+   * What the page is made of, in the same terms froede-html-edit uses on the
+   * file (see fingerprint.ts there): its elements in order and its text. If
+   * both agree, the file the user chose is the page that is open.
+   */
+  function fingerprint(): string {
+    const tags: string[] = [];
+    let text = "";
+    const skip = (el: Element): boolean => el.id === "froede-ui" || el.id === STYLE_ID;
+    const visit = (parent: Element): void => {
+      for (const child of parent.childNodes) {
+        if (child.nodeType === Node.TEXT_NODE) {
+          if (!/^(script|style|template)$/i.test(parent.localName)) text += child.nodeValue ?? "";
+        } else if (child.nodeType === Node.ELEMENT_NODE) {
+          const el = child as Element;
+          if (skip(el)) continue;
+          tags.push(el.localName);
+          visit(el);
+        }
+      }
+    };
+    tags.push(document.documentElement.localName);
+    visit(document.documentElement);
+    return froedeFingerprint.summarize(tags, text);
+  }
+
+  let asking = 0;
+
+  /**
+   * A loose file needs the user's one click before anything can be saved. Says
+   * so plainly and opens the small window where that click goes. Returns
+   * whether the answer was one of those.
+   */
+  function askForFile(answer: { needsFile?: boolean; needsPermission?: boolean; wrongFile?: boolean; error?: string }): boolean {
+    if (!answer.needsFile && !answer.needsPermission && !answer.wrongFile) return false;
+    // A newer answer replaces the question still on screen.
+    froedeUi.closeDialog();
+    const mine = ++asking;
+    const question = answer.needsFile
+      ? t("To save your changes, choose this file once. After that every change saves by itself.")
+      : answer.needsPermission
+        ? t("Chrome asks again, now and then, for permission to save into the file. One click.")
+        : `${answer.error ?? ""}`;
+    const label = answer.needsPermission ? t("Allow saving") : t("Choose the file");
+    void froedeUi.ask<"pick">(question, [{ value: "pick", label, main: true }]).then((choice) => {
+      if (choice === "pick" && mine === asking) void send({ kind: "froede-open-picker" });
+    });
+    return true;
   }
 
   function injectStyle(): void {
@@ -278,7 +337,10 @@
     } else {
       revert();
       flash(el, "froede-err");
-      froedeUi.toast(`froede: ${response.error}`, "bad");
+      if (!askForFile(response)) froedeUi.toast(`froede: ${response.error}`, "bad");
+      // Written by hand elsewhere since froede read it: reading it again is the
+      // only safe way on, and the page has to show what is on disk anyway.
+      if (response.changed) setTimeout(() => reloadKeeping({ message: t("froede: the file changed outside froede, so the page was reloaded from it"), warn: true }), 1800);
     }
     strip?.redraw(activeSlide);
     redrawWhenSettled();

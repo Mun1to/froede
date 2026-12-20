@@ -3,6 +3,11 @@
 // scripts run in the page's context and would leak the page's Origin, so
 // they must never open the WebSocket themselves; they message this worker
 // via chrome.runtime instead (invisible to the page).
+declare function importScripts(...urls: string[]): void;
+// The HTML splicing and the message check, shared with the companion, and the
+// engine that saves into a loose file the user picked.
+importScripts("shared.js", "file-backend.js");
+
 (() => {
   const DEFAULT_PORT = 4519;
   const PROTOCOL_VERSION = 2;
@@ -200,9 +205,51 @@
     }
   }
 
+  const files = froedeFileBackend.create(froedeFileBackend.idbStore());
+
+  /** The window where the user picks a loose file, once (Chrome only allows it on a click). */
+  function openPicker(url: string, tabId: number): void {
+    const page = `files.html?url=${encodeURIComponent(url)}&tab=${tabId}`;
+    void chrome.windows.create({ url: chrome.runtime.getURL(page), type: "popup", width: 520, height: 440 });
+  }
+
+  /** Answers for a page that is a file on the user's disk, not a localhost page. */
+  function answerForFile(
+    url: string,
+    message: FroedeRuntimeMessage,
+    payload: Record<string, unknown> | null,
+  ): Promise<Record<string, unknown>> {
+    if (message.kind === "froede-page-info") return files.info(url, message.fingerprint);
+    if (message.kind === "froede-undo") return files.undo(url);
+    if (message.kind === "froede-redo") return files.redo(url);
+    return files.write(url, payload ?? {});
+  }
+
   chrome.runtime.onMessage.addListener(
-    (message: FroedeRuntimeMessage, _sender, sendResponse) => {
+    (message: FroedeRuntimeMessage, sender, sendResponse) => {
+      if (message.kind === "froede-open-picker") {
+        const url = message.url ?? sender.url ?? "";
+        const tabId = message.tabId ?? sender.tab?.id ?? -1;
+        if (url.startsWith("file:")) openPicker(url, tabId);
+        sendResponse({ ok: url.startsWith("file:") });
+        return false;
+      }
+      if (message.kind === "froede-file-chosen") {
+        files.forget();
+        void chrome.tabs.sendMessage(message.tabId, { kind: "froede-resync" } satisfies FroedeContentMessage).catch(() => {});
+        sendResponse({ ok: true });
+        return false;
+      }
       const payload = payloadFor(message);
+      const fileUrl = sender.url?.startsWith("file:") ? sender.url : null;
+      if (fileUrl && (payload || message.kind === "froede-page-info")) {
+        answerForFile(fileUrl, message, payload).then(
+          ({ type: _type, requestId: _id, ...answer }) => sendResponse(answer),
+          (err: unknown) =>
+            sendResponse({ ok: false, error: err instanceof Error ? err.message : String(err) }),
+        );
+        return true;
+      }
       if (payload) {
         // froede already applied the change to the page (and reverts it on
         // failure), so nothing is reloaded from here.

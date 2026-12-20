@@ -12,8 +12,8 @@
   "scripts": {
     "build": "pnpm -r run build",
     "test": "pnpm unit && pnpm e2e",
-    "unit": "node scripts/test-unit.mjs && node scripts/test-slides.mjs",
-    "e2e": "node scripts/e2e-static.mjs && node scripts/e2e-react.mjs && node scripts/e2e-slides.mjs && node scripts/e2e-bar.mjs"
+    "unit": "node scripts/test-unit.mjs && node scripts/test-slides.mjs && node scripts/test-file-backend.mjs",
+    "e2e": "node scripts/e2e-static.mjs && node scripts/e2e-react.mjs && node scripts/e2e-slides.mjs && node scripts/e2e-bar.mjs && node scripts/e2e-file.mjs"
   },
   "devDependencies": {
     "@types/chrome": "^0.0.280",

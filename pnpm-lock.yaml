@@ -51,6 +51,12 @@ importers:
 
   packages/extension:
     devDependencies:
+      froede-html-edit:
+        specifier: workspace:*
+        version: link:../html-edit
+      froede-protocol:
+        specifier: workspace:*
+        version: link:../protocol
       rolldown:
         specifier: 1.1.5
         version: 1.1.5

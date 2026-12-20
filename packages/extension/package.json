@@ -6,9 +6,11 @@
   "license": "MIT",
   "type": "module",
   "scripts": {
-    "build": "tsc -p tsconfig.json && node scripts/copy-static.mjs"
+    "build": "tsc -p tsconfig.json && node scripts/bundle.mjs && node scripts/copy-static.mjs"
   },
   "devDependencies": {
-    "rolldown": "1.1.5"
+    "rolldown": "1.1.5",
+    "froede-html-edit": "workspace:*",
+    "froede-protocol": "workspace:*"
   }
 }

@@ -25,8 +25,8 @@
   "permissions": ["storage", "activeTab"],
   "content_scripts": [
     {
-      "matches": ["http://localhost/*", "http://127.0.0.1/*"],
-      "js": ["i18n.js", "i18n-es.js", "geometry.js", "deck.js", "ui.js", "toolbar.js", "slides-panel.js", "content.js"],
+      "matches": ["http://localhost/*", "http://127.0.0.1/*", "file:///*.html", "file:///*.htm"],
+      "js": ["i18n.js", "i18n-es.js", "geometry.js", "deck.js", "ui.js", "toolbar.js", "slides-panel.js", "fingerprint.js", "content.js"],
       "run_at": "document_start"
     }
   ]

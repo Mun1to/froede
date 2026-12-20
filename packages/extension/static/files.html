@@ -1,0 +1,45 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>froede</title>
+    <style>
+      :root {
+        --bg: #ffffff; --surface: #f1f1f8; --ink: #14142b; --muted: #55557a; --line: #d3d3e4;
+        --brand: #4a37e6; --brand-ink: #ffffff; --ok: #0b7a4b; --err: #c01d3c;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #1a1a38; --surface: #26264f; --ink: #f0f0ff; --muted: #cfcff0; --line: #41417d;
+          --brand: #8b7dff; --brand-ink: #14142b; --ok: #4fd8a0; --err: #ff8095;
+        }
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; padding: 28px; font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+      h1 { margin: 0 0 8px; font-size: 20px; }
+      p { margin: 0 0 14px; color: var(--muted); }
+      b { color: var(--ink); }
+      button { font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+      button.main { background: var(--brand); color: var(--brand-ink); border-color: var(--brand); }
+      button:hover { filter: brightness(1.08); }
+      .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+      #message { margin-top: 16px; min-height: 22px; }
+      #message.ok { color: var(--ok); }
+      #message.err { color: var(--err); }
+      code { font: 13px ui-monospace, Consolas, monospace; background: var(--surface); padding: 1px 6px; border-radius: 6px; }
+    </style>
+  </head>
+  <body>
+    <h1 id="title"></h1>
+    <p id="text"></p>
+    <div class="row">
+      <button id="main" class="main" type="button"></button>
+      <button id="other" type="button" hidden></button>
+    </div>
+    <div id="message" role="status"></div>
+    <script src="./i18n.js"></script>
+    <script src="./i18n-es.js"></script>
+    <script src="./file-backend.js"></script>
+    <script src="./files.js"></script>
+  </body>
+</html>
