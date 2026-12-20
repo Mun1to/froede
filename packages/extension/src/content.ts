@@ -816,6 +816,7 @@
     void flushNudge();
     selectedEl?.classList.remove("froede-selected");
     selectedEl = null;
+    froedeToolbar.letGo();
     for (const piece of overlay) piece.remove();
     overlay = [];
     reposition = null;

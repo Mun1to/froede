@@ -305,7 +305,7 @@ const froedeToolbar = (() => {
             // if not, sliding along it until the neighbours are clear.
             const sides = (["above", "below"] as const).filter((s) => fits[s]);
             const spare = r.width - width;
-            const shifts = spare > 0 ? [0.25, 0.5, 0.75, 1].map((part) => spare * part) : [spare];
+            const shifts = spare > 0 ? [0.25, 0.5, 0.75, 1].map((part) => Math.max(spare, r.width / 2) * part) : [spare];
             let best = { side: sides[0]!, left, hidden: Infinity };
             search: for (const shift of [0, ...shifts]) {
               for (const s of sides) {
@@ -344,7 +344,13 @@ const froedeToolbar = (() => {
 
   function forget(): void {
     live = null;
+    taken = null;
   }
 
-  return { create, saved, forget };
+  /** The piece was let go: next time, the bar looks for its spot again. */
+  function letGo(): void {
+    taken = null;
+  }
+
+  return { create, saved, forget, letGo };
 })();

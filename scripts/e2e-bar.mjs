@@ -136,6 +136,19 @@ const tight = await bar();
 check("the bar goes under a piece when over it would hide a title", tight.y >= under.y + under.height, true);
 await page.keyboard.press("Escape");
 await page.keyboard.press("Escape");
+// With something on both sides it slides along the piece until both are clear.
+await page.evaluate(() => {
+  const box = document.querySelector("#tight");
+  box.style.left = "40px";
+  box.style.width = "760px";
+  box.insertAdjacentHTML("beforeend", '<a id="near" style="display:inline-block;margin-top:14px;padding:14px 24px;background:#b4532a;color:#fff">Order</a>');
+});
+await page.locator("css:light=#under").click();
+const near = await page.locator("css:light=#near").boundingBox();
+const slid = await bar();
+check("the bar slides clear of a button under the piece", slid.x >= near.x + near.width || slid.y >= near.y + near.height, true);
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
 await page.evaluate(() => document.querySelector("#tight").remove());
 if (!(await ui(".bar").count())) await page.waitForTimeout(50);
 
