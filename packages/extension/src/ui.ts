@@ -82,8 +82,8 @@ const froedeUi = (() => {
     .bar .swatch svg path:last-child { filter: drop-shadow(0 0 .7px rgba(255,255,255,.85)); }
     .bar .web { display: flex; align-items: center; gap: 4px; padding: 0 2px; }
     .bar .web input { width: 230px; }
-    .bar .saved { display: inline-flex; align-items: center; gap: 3px; min-width: 62px; padding: 0 6px 0 4px; color: var(--ok); opacity: 0; flex: none; }
-    .bar .saved.show { opacity: 1; }
+    .bar .saved { display: inline-flex; align-items: center; gap: 3px; width: 0; margin-left: -2px; overflow: hidden; white-space: nowrap; color: var(--ok); opacity: 0; flex: none; transition: width .16s ease, opacity .16s ease; }
+    .bar .saved.show { width: 78px; margin-left: 4px; opacity: 1; }
     .pill {
       position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 66px; transform: translateX(-50%); z-index: 2147483647;
       display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--bg); color: var(--ok);

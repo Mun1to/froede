@@ -44,6 +44,8 @@ const froedeToolbar = (() => {
   const t = froedeI18n.t;
   /** When something was last saved, so a bar rebuilt a moment later still says so. */
   let savedAt = 0;
+  /** What "Saved" takes when it shows (its width and its margin in ui.ts). */
+  const SAVED_ROOM = 84;
   let live: { show(): void; el: HTMLElement } | null = null;
   const SAVED_FOR = 1600;
 
@@ -237,7 +239,8 @@ const froedeToolbar = (() => {
       },
       place(r, bounds, hidden): Placed {
         bar.style.visibility = hidden ? "hidden" : "visible";
-        const width = bar.offsetWidth;
+        // "Saved" opens and closes inside the bar: its room is always counted, so the bar never has to move for it.
+        const width = bar.offsetWidth - savedEl.offsetWidth + SAVED_ROOM;
         const height = bar.offsetHeight;
         // Room for the corner handles, which sit just outside the element.
         const gap = 14;
