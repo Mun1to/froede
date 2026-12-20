@@ -79,12 +79,13 @@ const froedeUi = (() => {
     .bar .size input:hover, .bar .size input:focus { border-color: var(--line); background: var(--field); }
     .bar .swatch input[type="color"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; cursor: pointer; }
     .bar .swatch { --c: currentColor; }
+    .bar .swatch svg path:last-child { filter: drop-shadow(0 0 .7px rgba(255,255,255,.85)); }
     .bar .web { display: flex; align-items: center; gap: 4px; padding: 0 2px; }
     .bar .web input { width: 230px; }
     .bar .saved { display: inline-flex; align-items: center; gap: 3px; min-width: 62px; padding: 0 6px 0 4px; color: var(--ok); opacity: 0; flex: none; }
     .bar .saved.show { opacity: 1; }
     .pill {
-      position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 14px; transform: translateX(-50%); z-index: 2147483647;
+      position: fixed; left: calc((100% + var(--left, 0px) - var(--right, 0px)) / 2); bottom: 66px; transform: translateX(-50%); z-index: 2147483647;
       display: flex; align-items: center; gap: 4px; padding: 4px 10px 4px 8px; border-radius: 999px; background: var(--bg); color: var(--ok);
       border: 1px solid var(--line); box-shadow: var(--shadow); pointer-events: none;
     }

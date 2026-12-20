@@ -82,9 +82,13 @@ const froedeFileBackend = (() => {
       const db = await open();
       try {
         return await new Promise<T>((resolve, reject) => {
-          const request = use(db.transaction("records", mode).objectStore("records"));
-          request.onsuccess = () => resolve(request.result);
-          request.onerror = () => reject(request.error);
+          const tx = db.transaction("records", mode);
+          const request = use(tx.objectStore("records"));
+          // Done when the transaction is committed, not when the request ran:
+          // a page closed in between would otherwise lose what it just kept.
+          tx.oncomplete = () => resolve(request.result);
+          tx.onerror = () => reject(tx.error ?? request.error);
+          tx.onabort = () => reject(tx.error);
         });
       } finally {
         db.close();

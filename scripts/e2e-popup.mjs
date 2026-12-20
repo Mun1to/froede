@@ -33,11 +33,12 @@ for (const locale of ["en-US", "es-ES"]) {
   const browser = await launch({ locale });
   const extId = new URL(browser.worker.url()).host;
   const tag = `${es ? "es" : "en"}${dark ? "-dark" : ""}`;
-  const popup = async (url, name, { wait = 400 } = {}) => {
+  const popup = async (url, name, { wait = 400, tab } = {}) => {
     const page = await browser.context.newPage();
     if (dark) await page.emulateMedia({ colorScheme: "dark" });
     await page.setViewportSize({ width: 340, height: 360 });
-    await page.goto(`chrome-extension://${extId}/popup.html?url=${encodeURIComponent(url)}`);
+    await page.goto(`chrome-extension://${extId}/popup.html?url=${encodeURIComponent(url)}${tab === undefined ? "" : `&tab=${tab}`}`);
+    await page.waitForFunction(() => document.getElementById("say").textContent !== "");
     await page.waitForTimeout(wait);
     if (shots) await page.screenshot({ path: path.join(shots, `popup-${name}-${tag}.png`), fullPage: true });
     const say = await page.locator("#say").textContent();
@@ -50,6 +51,29 @@ for (const locale of ["en-US", "es-ES"]) {
   // message for that case is what shows up, and it is the honest one.
   check(`${tag}: a file with no page open says to reload`, say, (t) => (es ? /Recárgala/.test(t) : /Reload the page/.test(t)));
   await page.close();
+
+  // a file on the disk with its page open: nothing chosen yet, then chosen
+  const filePage = await browser.context.newPage();
+  await filePage.goto(fileUrl);
+  await filePage.waitForTimeout(250);
+  await filePage.bringToFront();
+  const tabId = await browser.worker.evaluate(async () => (await chrome.tabs.query({ active: true }))[0].id);
+  ({ page, say } = await popup(`${fileUrl}`, "file-new", { tab: tabId }));
+  check(`${tag}: a file with its page open says to choose it once`, say, (t) => (es ? /elígelo una vez/.test(t) : /choose it once/.test(t)));
+  check(`${tag}: and offers Edit`, await page.locator("#toggle").isVisible(), true);
+  await page.close();
+  const helper = await browser.context.newPage();
+  await helper.goto(`chrome-extension://${extId}/files.html?url=${encodeURIComponent(fileUrl)}&tab=${tabId}`);
+  await helper.evaluate(async (u) => {
+    const h = await (await navigator.storage.getDirectory()).getFileHandle("index.html", { create: true });
+    await froedeFileBackend.create(froedeFileBackend.idbStore()).adopt(u, h);
+  }, fileUrl);
+  await helper.close();
+  await filePage.waitForTimeout(300);
+  ({ page, say } = await popup(`${fileUrl}`, "file-ready", { tab: tabId }));
+  check(`${tag}: once chosen it says it is ready`, say, (t) => (es ? /Listo: cada cambio/.test(t) : /Ready: every change/.test(t)));
+  await page.close();
+  await filePage.close();
 
   // a localhost page, not connected
   ({ page, say } = await popup(`http://127.0.0.1:${server.port}/`, "local-off"));
