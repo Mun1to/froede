@@ -15,6 +15,8 @@ const froedeToolbar = (() => {
   }
   interface Spec {
     /** Font size in px. `final` is false while the number is still being changed. */
+    /** The piece being edited: the bar looks around it for the side that hides the least. */
+    piece: Element;
     size?: { value: number; set(px: number, final: boolean): void };
     bold?: { on: boolean; toggle(): void };
     text?: ColorSpec;
@@ -37,6 +39,8 @@ const froedeToolbar = (() => {
   interface Placed {
     /** Which side of the element the bar ended up on. */
     side: "above" | "below" | "inside";
+    left: number;
+    right: number;
     top: number;
     bottom: number;
   }
@@ -47,7 +51,7 @@ const froedeToolbar = (() => {
   /** What "Saved" takes when it shows (its width and its margin in ui.ts). */
   const SAVED_ROOM = 84;
   let live: { show(): void; el: HTMLElement } | null = null;
-  const SAVED_FOR = 1600;
+  const SAVED_FOR = 2600;
 
   function sep(): HTMLElement {
     const el = document.createElement("span");
@@ -72,6 +76,39 @@ const froedeToolbar = (() => {
     input.addEventListener("change", () => spec.commit(input.value));
     wrap.append(input);
     return wrap;
+  }
+
+  /** The side taken for a piece, kept while it is selected so the bar does not jump as it changes. */
+  let taken: { piece: Element; side: "above" | "below" } | null = null;
+
+  /** How much of the rest of the page a bar placed here would hide, in square pixels. */
+  function hides(piece: Element, left: number, top: number, width: number, height: number): number {
+    const found = new Set<Element>();
+    for (const fy of [0.1, 0.5, 0.9]) {
+      for (let i = 0; i <= 8; i++) {
+        const at = document.elementsFromPoint(left + 2 + ((width - 4) * i) / 8, top + height * fy);
+        const el = at.find((e) => !e.closest("#froede-ui"));
+        if (el && !el.contains(piece) && !piece.contains(el)) found.add(el);
+      }
+    }
+    let area = 0;
+    for (const el of found) {
+      const style = getComputedStyle(el);
+      const solid = /^(IMG|VIDEO|CANVAS|INPUT|BUTTON|svg)$/.test(el.tagName) || style.backgroundColor !== "rgba(0, 0, 0, 0)";
+      let rects: Iterable<DOMRect> = [el.getBoundingClientRect()];
+      if (!solid) {
+        // A title is as wide as the page: only its letters count, not the blank beside them.
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        rects = range.getClientRects();
+      }
+      for (const r of rects) {
+        const w = Math.min(r.right, left + width) - Math.max(r.left, left);
+        const h = Math.min(r.bottom, top + height) - Math.max(r.top, top);
+        if (w > 0 && h > 0) area += w * h;
+      }
+    }
+    return area;
   }
 
   function create(spec: Spec): {
@@ -249,12 +286,19 @@ const froedeToolbar = (() => {
         const below = r.bottom + gap;
         let top: number;
         let side: Placed["side"];
-        if (above >= bounds.top) {
-          top = above;
-          side = "above";
-        } else if (below + height <= bounds.bottom) {
-          top = below;
-          side = "below";
+        const fits = { above: above >= bounds.top, below: below + height <= bounds.bottom };
+        if (fits.above || fits.below) {
+          const kept = taken?.piece === spec.piece ? taken.side : null;
+          if (kept && fits[kept]) side = kept;
+          else if (!fits.below) side = "above";
+          else if (!fits.above) side = "below";
+          else {
+            // Over it, unless that hides a neighbour and under it there is clearly more room.
+            const over = hides(spec.piece, left, above, width, height);
+            side = over > 0 && hides(spec.piece, left, below, width, height) < over / 2 ? "below" : "above";
+          }
+          if (!hidden) taken = { piece: spec.piece, side };
+          top = side === "above" ? above : below;
         } else {
           // The piece fills the window: the bar has to sit on it.
           top = Math.max(bounds.top, Math.min(r.top + 8, bounds.bottom - height));
@@ -262,7 +306,7 @@ const froedeToolbar = (() => {
         }
         bar.style.left = `${Math.round(left)}px`;
         bar.style.top = `${Math.round(top)}px`;
-        return { side, top, bottom: top + height };
+        return { side, left, right: left + width, top, bottom: top + height };
       },
     };
   }

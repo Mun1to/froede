@@ -117,7 +117,7 @@
     setEditing(running);
     if (ready) sentence(t("Ready: every change is saved into {name} by itself. Press Edit and click what you want to change.", { name: file.name ?? "" }), "ok");
     else if (file.chosen) sentence(t("Chrome asks again, now and then, for permission to save into {name}. Press Edit and allow it.", { name: file.name ?? "" }));
-    else sentence(t("This is a file on your computer. Press Edit and choose it once: after that every change is saved into it by itself."));
+    else sentence(t("This page is a file on your computer. Press Edit and tell froede which one it is, only the first time. After that, everything saves itself."));
     toggle(tab.id);
   }
 

@@ -90,10 +90,10 @@
     }
     froedeUi.toast(
       deck
-        ? t("froede: {n} slides. Click a piece to select it and type on any text, drag to move, Esc to finish", {
+        ? t("{n} slides. Click and type. Drag to move. Esc to finish.", {
             n: deck.slides.length,
           })
-        : t("froede: click anything to select it and type on any text, drag to move, Esc to finish"),
+        : t("Click and type. Drag to move. Esc to finish."),
       "info",
       4600,
     );
@@ -1231,10 +1231,12 @@
       const { offsetWidth: width, offsetHeight: height } = panel;
       // Beside it if there is room, where it hides the least of the page;
       // under or over it otherwise, never on the bar.
-      const right = r.right + 14;
-      const left = r.left - width - 14;
-      const beside = right + width < innerWidth - 8 ? right : left > min ? left : null;
       let top = Math.min(r.top, innerHeight - height - 8);
+      // The bar can be wider than the piece: the panel then starts where the bar ends.
+      const level = top < placed.bottom && top + height > placed.top;
+      const right = (level ? Math.max(r.right, placed.right) : r.right) + 14;
+      const left = (level ? Math.min(r.left, placed.left) : r.left) - width - 14;
+      const beside = right + width < innerWidth - 8 ? right : left > min ? left : null;
       if (beside === null) {
         const below = (placed.side === "below" ? placed.bottom : r.bottom) + 12;
         const over = (placed.side === "above" ? placed.top : r.top) - height - 12;
@@ -1254,6 +1256,7 @@
     const drawing = el instanceof SVGElement;
     const textual = !drawing && !BLOCKED_STYLES.test(el.tagName);
     const spec: Parameters<typeof froedeToolbar.create>[0] = {
+      piece: el,
       remove: () => deleteSelected(el),
       grip(event) {
         textEdit?.commit();

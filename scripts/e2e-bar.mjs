@@ -121,6 +121,24 @@ await page.keyboard.press("Control+Shift+z");
 await eventually("redo brings it back", () => file(), (s) => /<h1[^>]*text-align: center/.test(s));
 await reloaded();
 
+// ---- the bar goes where it hides the least ------------------------------------------
+// A title right above a paragraph and nothing under it: over it would hide the title.
+await page.evaluate(() => {
+  const box = document.createElement("div");
+  box.id = "tight";
+  box.style.cssText = "position:absolute;left:640px;top:420px;width:460px";
+  box.innerHTML = '<div style="font:700 40px/1 sans-serif">A title that must stay readable</div><p id="under" style="margin:8px 0 0">Text under it</p>';
+  document.body.append(box);
+});
+await page.locator("css:light=#under").click();
+const under = await page.locator("css:light=#under").boundingBox();
+const tight = await bar();
+check("the bar goes under a piece when over it would hide a title", tight.y >= under.y + under.height, true);
+await page.keyboard.press("Escape");
+await page.keyboard.press("Escape");
+await page.evaluate(() => document.querySelector("#tight").remove());
+if (!(await ui(".bar").count())) await page.waitForTimeout(50);
+
 // ---- link, image, button: only the buttons that apply --------------------------------
 await page.locator("css:light=#solo").click();
 check("a link gets a link button", [await press("Link address").count(), await press("Change image").count()], [1, 0]);

@@ -62,10 +62,9 @@ froedeI18n.add({
     "Las diapositivas escritas en React se ordenan en su propio archivo.",
 
   // messages over the page
-  "froede: click anything to select it and type on any text, drag to move, Esc to finish":
-    "froede: haz clic en lo que quieras para seleccionarlo y escribir en cualquier texto, arrastra para mover, Esc para terminar",
-  "froede: {n} slides. Click a piece to select it and type on any text, drag to move, Esc to finish":
-    "froede: {n} diapositivas. Haz clic en una pieza para seleccionarla y escribe en cualquier texto, arrastra para mover, Esc para terminar",
+  "Click and type. Drag to move. Esc to finish.": "Haz clic y escribe. Arrastra para mover. Esc para terminar.",
+  "{n} slides. Click and type. Drag to move. Esc to finish.":
+    "{n} diapositivas. Haz clic y escribe. Arrastra para mover. Esc para terminar.",
   "froede: edit mode off": "froede: modo de edición apagado",
   "froede: a deck needs at least one slide": "froede: una presentación necesita al menos una diapositiva",
   "froede: copied": "froede: copiado",
@@ -129,8 +128,8 @@ froedeI18n.add({
     "Listo: cada cambio se guarda solo en {name}. Pulsa Editar y haz clic en lo que quieras cambiar.",
   "Chrome asks again, now and then, for permission to save into {name}. Press Edit and allow it.":
     "Chrome vuelve a pedir, de vez en cuando, permiso para guardar en {name}. Pulsa Editar y permítelo.",
-  "This is a file on your computer. Press Edit and choose it once: after that every change is saved into it by itself.":
-    "Esto es un archivo de tu ordenador. Pulsa Editar y elígelo una vez: después, cada cambio se guarda en él solo.",
+  "This page is a file on your computer. Press Edit and tell froede which one it is, only the first time. After that, everything saves itself.":
+    "Esta página es un archivo de tu ordenador. Pulsa Editar y dile a froede cuál es, solo la primera vez. Después, todo se guarda solo.",
   "Connected to your project. Press Edit and click what you want to change.":
     "Conectado a tu proyecto. Pulsa Editar y haz clic en lo que quieras cambiar.",
   "Not connected to your project yet. In its folder, run  npx froede  and paste the token below.":

@@ -59,7 +59,7 @@ for (const locale of ["en-US", "es-ES"]) {
   await filePage.bringToFront();
   const tabId = await browser.worker.evaluate(async () => (await chrome.tabs.query({ active: true }))[0].id);
   ({ page, say } = await popup(`${fileUrl}`, "file-new", { tab: tabId }));
-  check(`${tag}: a file with its page open says to choose it once`, say, (t) => (es ? /elígelo una vez/.test(t) : /choose it once/.test(t)));
+  check(`${tag}: a file with its page open says to choose it once`, say, (t) => (es ? /solo la primera vez/.test(t) : /only the first time/.test(t)));
   check(`${tag}: and offers Edit`, await page.locator("#toggle").isVisible(), true);
   await page.close();
   const helper = await browser.context.newPage();
