@@ -1,0 +1,2 @@
+# Fixtures are compared byte for byte, so they must not change with the checkout.
+examples/** text eol=lf
