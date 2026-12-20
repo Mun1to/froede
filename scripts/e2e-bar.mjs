@@ -10,6 +10,7 @@ import { launch, serveFolder, startCompanion } from "./lib-browser.mjs";
 const args = process.argv.slice(2);
 const shots = args.find((a) => !a.startsWith("--"));
 const dark = args.includes("--dark");
+const locale = args.find((a) => a.startsWith("--lang="))?.slice(7);
 const failures = [];
 let checks = 0;
 function check(name, actual, expected) {
@@ -53,7 +54,7 @@ writeFileSync(path.join(dir, "pic2.svg"), SVG.replace("#6a5bff", "#ff5b6a"));
 const file = () => readFileSync(path.join(dir, "index.html"), "utf8");
 if (shots) mkdirSync(shots, { recursive: true });
 
-const browser = await launch({ viewport: { width: 1200, height: 800 } });
+const browser = await launch({ viewport: { width: 1200, height: 800 }, locale });
 const server = await serveFolder(dir);
 const companion = await startCompanion(dir, 4631);
 await browser.pair(companion);

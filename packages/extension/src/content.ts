@@ -511,7 +511,7 @@
     const target = resolveTarget(el);
     if (!target) {
       froedeUi.toast(
-        "froede: this element is not mapped to source (no data-froede-loc - is vite-plugin-froede installed?)",
+        t("froede: this element is not mapped to source (no data-froede-loc - is vite-plugin-froede installed?)"),
         "bad",
       );
     }
@@ -613,8 +613,8 @@
       historyBadge = document.createElement("div");
       historyBadge.className = "badge";
       badgeButtons = [
-        froedeUi.button("Undo (Ctrl+Z)", "undo", () => void stepHistory("froede-undo")),
-        froedeUi.button("Redo (Ctrl+Shift+Z)", "redo", () => void stepHistory("froede-redo")),
+        froedeUi.button(t("Undo (Ctrl+Z)"), "undo", () => void stepHistory("froede-undo")),
+        froedeUi.button(t("Redo (Ctrl+Shift+Z)"), "redo", () => void stepHistory("froede-redo")),
       ];
       historyBadge.append(...badgeButtons);
       froedeUi.add(historyBadge);
@@ -825,7 +825,7 @@
   function selectParent(): void {
     const parent = selectableEl(selectedEl?.parentElement ?? null);
     if (parent) select(parent);
-    else froedeUi.toast("froede: there is nothing bigger around it to select");
+    else froedeUi.toast(t("froede: there is nothing bigger around it to select"));
   }
 
   // ---- moving ----------------------------------------------------------------
@@ -872,7 +872,7 @@
     const basis = froedeGeometry.basisOf(el);
     if (!basis) {
       revert();
-      froedeUi.toast("froede: this piece cannot be moved, its layout or an animation holds it", "bad");
+      froedeUi.toast(t("froede: this piece cannot be moved, its layout or an animation holds it"), "bad");
       return null;
     }
     return {
@@ -1403,7 +1403,7 @@
   function section(title: string, ...fields: HTMLElement[]): HTMLElement {
     const el = document.createElement("section");
     const h = document.createElement("h4");
-    h.textContent = title;
+    h.textContent = t(title);
     el.append(h);
     for (let i = 0; i < fields.length; i += 2) {
       const row = document.createElement("div");
@@ -1424,7 +1424,7 @@
     const el = document.createElement("label");
     el.className = type === "text" ? "field wide" : "field";
     const name = document.createElement("span");
-    name.textContent = label;
+    name.textContent = t(label);
     const input = document.createElement("input");
     input.type = type;
     input.name = label.toLowerCase();
@@ -1467,7 +1467,7 @@
         const n = Number(input.value);
         if (input.value === "" || !Number.isFinite(n) || n < 0) {
           input.value = value;
-          froedeUi.toast("froede: that is not a valid size", "bad");
+          froedeUi.toast(t("froede: that is not a valid size"), "bad");
           return;
         }
         commitStyle(el, target, key, `${Math.round(n)}px`);
@@ -1475,8 +1475,8 @@
 
     const panel = newPanel(
       `<${el.localName}>`,
-      froedeUi.button("Select what is around it (Shift+Enter)", "parent", selectParent),
-      froedeUi.button("Deselect (Esc)", "close", () => deselect()),
+      froedeUi.button(t("Select what is around it (Shift+Enter)"), "parent", selectParent),
+      froedeUi.button(t("Deselect (Esc)"), "close", () => deselect()),
     );
     const place = placeSection(el);
     if (place) panel.append(place);
@@ -2205,7 +2205,7 @@
       for (const media of document.querySelectorAll<HTMLMediaElement>("video, audio")) {
         if (!media.paused) media.pause();
       }
-      if (!arrived) froedeUi.toast("froede: this deck would not go to that slide", "bad");
+      if (!arrived) froedeUi.toast(t("froede: this deck would not go to that slide"), "bad");
       syncSlide();
       if (focusList) strip?.focusRow(activeSlide);
     })();
@@ -2219,7 +2219,7 @@
     const containerPath = deck && domPath(deck.container);
     if (!deck || !slide || !containerPath || operating) return;
     if (op === "delete" && deck.slides.length < 2) {
-      froedeUi.toast("froede: a deck needs at least one slide", "bad");
+      froedeUi.toast(t("froede: a deck needs at least one slide"), "bad");
       return;
     }
     operating = true;

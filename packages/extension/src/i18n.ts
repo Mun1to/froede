@@ -4,11 +4,13 @@ const froedeI18n = (() => {
   const ES: Record<string, string> = {};
 
   const spanish = ((): boolean => {
+    // The browser's own language, or the first language it asks sites for.
+    const wants = (language: string | undefined): boolean => /^es(\b|-)/i.test(language ?? "");
     try {
       const ui = typeof chrome !== "undefined" ? chrome.i18n?.getUILanguage?.() : "";
-      return /^es\b/i.test(ui || navigator.language || "");
+      return wants(ui) || wants(navigator.language);
     } catch {
-      return false;
+      return wants(navigator.language);
     }
   })();
 

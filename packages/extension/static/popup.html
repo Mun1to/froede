@@ -4,191 +4,42 @@
     <meta charset="utf-8" />
     <style>
       :root {
-        --bg: #ffffff;
-        --surface: #f4f4fb;
-        --ink: #0b0b1a;
-        --muted: #6b6b8a;
-        --brand: #1800ad;
-        --brand-ink: #ffffff;
-        --line: #0b0b1a;
-        --shadow: #0b0b1a;
-        --field-line: #1800ad;
-        --ok: #067a4a;
-        --ok-ink: #ffffff;
-        --err: #c01d3c;
+        --bg: #ffffff; --surface: #f1f1f8; --ink: #14142b; --muted: #55557a; --line: #d3d3e4;
+        --brand: #4a37e6; --brand-ink: #ffffff; --ok: #0b7a4b; --err: #c01d3c; --warn: #8a5a00;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #12122b;
-          --surface: #1b1b3d;
-          --ink: #e8e8ff;
-          --muted: #9a9ac2;
-          --brand: #5b4bff;
-          --brand-ink: #ffffff;
-          --line: #7c6cff;
-          --shadow: #2a1f7a;
-          --field-line: #5b4bff;
-          --ok: #34d399;
-          --ok-ink: #06251b;
-          --err: #ff8095;
+          --bg: #1a1a38; --surface: #26264f; --ink: #f0f0ff; --muted: #cfcff0; --line: #41417d;
+          --brand: #8b7dff; --brand-ink: #14142b; --ok: #4fd8a0; --err: #ff8095; --warn: #f5c451;
         }
       }
-
       * { box-sizing: border-box; }
-
-      body {
-        width: 320px;
-        margin: 0;
-        padding: 16px;
-        font: 13px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif;
-        background: var(--bg);
-        color: var(--ink);
-      }
-
-      .brand {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        margin-bottom: 18px;
-      }
-      .brand svg {
-        width: 34px;
-        height: 34px;
-        flex: none;
-        color: var(--brand);
-      }
-      .brand h1 {
-        margin: 0;
-        font-size: 26px;
-        font-weight: 900;
-        letter-spacing: -0.02em;
-        color: var(--brand);
-        text-transform: uppercase;
-      }
-      .brand .ver {
-        margin-left: auto;
-        font-size: 11px;
-        font-weight: 600;
-        color: var(--muted);
-      }
-
-      label {
-        display: block;
-        margin: 0 0 5px;
-        font-size: 11px;
-        font-weight: 700;
-        letter-spacing: 0.04em;
-        text-transform: uppercase;
-        color: var(--ink);
-      }
-      .field + .field { margin-top: 12px; }
-
-      input {
-        width: 100%;
-        padding: 9px 10px;
-        border: 2px solid var(--field-line);
-        border-radius: 8px;
-        background: var(--surface);
-        color: var(--ink);
-        font: 13px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace;
-      }
-      input::placeholder {
-        color: var(--muted);
-        font-family: system-ui, sans-serif;
-      }
-      input:focus {
-        outline: 2px solid var(--brand);
-        outline-offset: 1px;
-      }
-
-      .row {
-        display: flex;
-        gap: 8px;
-        margin-top: 16px;
-      }
-      button {
-        flex: 1;
-        padding: 10px 4px;
-        border: 2px solid var(--line);
-        border-radius: 10px;
-        box-shadow: 3px 3px 0 var(--shadow);
-        background: var(--bg);
-        color: var(--brand);
-        font: 700 12px/1.2 system-ui, sans-serif;
-        letter-spacing: 0.02em;
-        text-transform: uppercase;
-        cursor: pointer;
-        transition: transform 80ms, box-shadow 80ms;
-      }
-      button:hover { background: var(--surface); }
-      button:active {
-        transform: translate(2px, 2px);
-        box-shadow: 1px 1px 0 var(--shadow);
-      }
-      #toggle {
-        background: var(--brand);
-        color: var(--brand-ink);
-      }
-      #toggle:hover { filter: brightness(1.12); }
-      #toggle.on {
-        background: var(--ok);
-        color: var(--ok-ink);
-      }
-
-      .status {
-        display: flex;
-        align-items: flex-start;
-        gap: 7px;
-        margin-top: 14px;
-        min-height: 18px;
-        font-size: 12px;
-        color: var(--muted);
-        word-break: break-word;
-      }
-      .status::before {
-        content: "";
-        flex: none;
-        width: 8px;
-        height: 8px;
-        margin-top: 5px;
-        border-radius: 50%;
-        background: currentColor;
-        opacity: 0.55;
-      }
-      .status:empty { display: none; }
-      .status.ok { color: var(--ok); }
-      .status.ok::before { opacity: 1; }
-      .status.err { color: var(--err); }
-      .status.err::before { opacity: 1; }
-
-      .fix {
-        margin-top: 12px;
-        padding: 10px;
-        border: 2px solid var(--field-line);
-        border-radius: 10px;
-        background: var(--surface);
-      }
-      .fix p {
-        margin: 0 0 6px;
-        font-size: 11px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.04em;
-        color: var(--muted);
-      }
-      .fix code {
-        display: block;
-        margin-bottom: 8px;
-        font: 11px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
-        color: var(--ink);
-        word-break: break-all;
-      }
-      .fix button {
-        width: 100%;
-        padding: 7px 0;
-        font-size: 11px;
-        box-shadow: 2px 2px 0 var(--shadow);
-      }
+      body { width: 340px; margin: 0; padding: 16px; font: 14px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); }
+      .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+      .brand svg { width: 28px; height: 28px; flex: none; color: var(--brand); }
+      .brand h1 { margin: 0; font-size: 20px; font-weight: 800; letter-spacing: -0.01em; color: var(--brand); }
+      .brand .ver { margin-left: auto; font-size: 13px; color: var(--muted); }
+      #say { margin: 0 0 14px; font-size: 15px; text-wrap: pretty; }
+      #say.ok { color: var(--ok); }
+      #say.warn { color: var(--warn); }
+      button { font: inherit; font-weight: 600; width: 100%; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink); cursor: pointer; }
+      button:hover { filter: brightness(1.06); }
+      button.main { background: var(--brand); border-color: var(--brand); color: var(--brand-ink); }
+      button.main.on { background: var(--ok); border-color: var(--ok); color: var(--brand-ink); }
+      button:focus-visible, input:focus-visible, summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+      .actions { display: grid; gap: 8px; }
+      details { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 10px; }
+      summary { cursor: pointer; color: var(--muted); }
+      .field { margin-top: 10px; }
+      label { display: block; margin: 0 0 4px; color: var(--muted); }
+      input { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--ink); font: 14px ui-monospace, Consolas, monospace; }
+      #status { margin-top: 10px; color: var(--muted); word-break: break-word; }
+      #status.ok { color: var(--ok); }
+      #status.err { color: var(--err); }
+      .fix { margin-top: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+      .fix p { margin: 0 0 6px; color: var(--muted); }
+      .fix code { display: block; margin-bottom: 8px; font: 13px/1.45 ui-monospace, Consolas, monospace; word-break: break-all; }
+      [hidden] { display: none !important; }
     </style>
   </head>
   <body>
@@ -204,28 +55,35 @@
       <span class="ver" id="version"></span>
     </div>
 
-    <div class="field">
-      <label for="port">Companion port</label>
-      <input id="port" type="number" min="1" max="65535" placeholder="4519" />
-    </div>
-    <div class="field">
-      <label for="token">Pairing token</label>
-      <input id="token" type="password" placeholder="paste the token printed by npx froede" />
+    <p id="say" role="status"></p>
+
+    <div class="actions">
+      <button id="toggle" class="main" type="button" hidden></button>
+      <button id="access" type="button" hidden></button>
     </div>
 
-    <div class="row">
-      <button id="test">Save and test</button>
-      <button id="toggle">Edit</button>
-    </div>
+    <details id="connection" hidden>
+      <summary id="connection-title"></summary>
+      <div class="field">
+        <label for="port" id="port-label"></label>
+        <input id="port" type="number" min="1" max="65535" placeholder="4519" />
+      </div>
+      <div class="field">
+        <label for="token" id="token-label"></label>
+        <input id="token" type="password" />
+      </div>
+      <div class="field"><button id="test" type="button"></button></div>
+      <div id="status" role="status"></div>
+      <div id="fix" class="fix" hidden>
+        <p id="fix-title"></p>
+        <code id="fix-cmd"></code>
+        <button id="copy" type="button"></button>
+      </div>
+    </details>
 
-    <div id="status" class="status"></div>
-
-    <div id="fix" class="fix" hidden>
-      <p>Run this in your project</p>
-      <code id="fix-cmd"></code>
-      <button id="copy" type="button">Copy command</button>
-    </div>
-
+    <script src="./i18n.js"></script>
+    <script src="./i18n-es.js"></script>
+    <script src="./file-backend.js"></script>
     <script src="./popup.js"></script>
   </body>
 </html>

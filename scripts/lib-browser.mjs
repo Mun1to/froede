@@ -114,7 +114,7 @@ function removeLeftovers() {
  * browser: it uses the one `npx playwright install chromium` left behind, or
  * whatever FROEDE_CHROMIUM points at.
  */
-export async function launch({ extension, viewport = { width: 1600, height: 900 } } = {}) {
+export async function launch({ extension, viewport = { width: 1600, height: 900 }, locale = "en-US" } = {}) {
   const { chromium } = await import("playwright-core");
   const ext = extension ?? path.join(repo, "packages", "extension", "dist");
   removeLeftovers();
@@ -124,6 +124,7 @@ export async function launch({ extension, viewport = { width: 1600, height: 900 
     ...(executablePath ? { executablePath } : { channel: "chromium" }),
     headless: true,
     viewport,
+    locale,
     args: [
       `--disable-extensions-except=${ext}`,
       `--load-extension=${ext}`,

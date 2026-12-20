@@ -29,16 +29,16 @@ const froedeSlides = (() => {
   function create(deck: FroedeDeck, actions: Actions, reorderable: boolean) {
     const strip = document.createElement("aside");
     strip.className = "strip";
-    strip.setAttribute("aria-label", "Slides");
+    strip.setAttribute("aria-label", froedeI18n.t("Slides"));
     const header = document.createElement("header");
     const name = document.createElement("b");
-    name.textContent = "Slides";
+    name.textContent = froedeI18n.t("Slides");
     const count = document.createElement("span");
-    const undo = froedeUi.button("Undo (Ctrl+Z)", "undo", actions.undo);
-    const redo = froedeUi.button("Redo (Ctrl+Shift+Z)", "redo", actions.redo);
+    const undo = froedeUi.button(froedeI18n.t("Undo (Ctrl+Z)"), "undo", actions.undo);
+    const redo = froedeUi.button(froedeI18n.t("Redo (Ctrl+Shift+Z)"), "redo", actions.redo);
     undo.disabled = true;
     redo.disabled = true;
-    const hide = froedeUi.button("Hide the slides", "hide", () => actions.hide(true));
+    const hide = froedeUi.button(froedeI18n.t("Hide the slides"), "hide", () => actions.hide(true));
     header.append(name, count, undo, redo, hide);
     const list = document.createElement("ol");
     const drop = document.createElement("div");
@@ -50,7 +50,7 @@ const froedeSlides = (() => {
     const reopen = document.createElement("button");
     reopen.type = "button";
     reopen.className = "reopen";
-    reopen.innerHTML = `${froedeUi.icon("show")}Slides`;
+    reopen.innerHTML = `${froedeUi.icon("show")}${froedeI18n.t("Slides")}`;
     froedeUi.on(reopen, "click", () => actions.hide(false));
 
     let rows: HTMLLIElement[] = [];
@@ -101,15 +101,15 @@ const froedeSlides = (() => {
       rows = deck.slides.map((slide, i) => {
         const row = document.createElement("li");
         row.tabIndex = 0;
-        row.setAttribute("aria-label", `Slide ${i + 1}: ${froedeDeck.titleOf(slide)}`);
+        row.setAttribute("aria-label", froedeI18n.t("Slide {n}: {title}", { n: i + 1, title: froedeDeck.titleOf(slide) }));
         const side = document.createElement("div");
         side.className = "side";
         const number = document.createElement("span");
         number.textContent = String(i + 1);
         side.append(number);
         if (reorderable) {
-          const copy = froedeUi.button("Duplicate (Ctrl+D)", "copy", () => actions.duplicate(i));
-          const trash = froedeUi.button("Delete (Del)", "trash", () => actions.remove(i));
+          const copy = froedeUi.button(froedeI18n.t("Duplicate (Ctrl+D)"), "copy", () => actions.duplicate(i));
+          const trash = froedeUi.button(froedeI18n.t("Delete (Del)"), "trash", () => actions.remove(i));
           trash.disabled = deck.slides.length < 2;
           side.append(copy, trash);
         }
@@ -222,13 +222,13 @@ const froedeSlides = (() => {
         if (note) {
           const by = text(note.generatedBy);
           if (note.sourceReachable) {
-            line(`<b>${by} makes this page.</b>`);
-            line("Each edit is also saved where it comes from, when that place is clear.");
+            line(froedeI18n.t("<b>{by} makes this page.</b>", { by }));
+            line(froedeI18n.t("Each edit is also saved where it comes from, when that place is clear."));
           } else {
-            line(`<b>${by} makes this page, and running it again erases these edits.</b>`);
+            line(froedeI18n.t("<b>{by} makes this page, and running it again erases these edits.</b>", { by }));
             if (note.startIn && note.site) {
               const site = /\s/.test(note.site) ? `"${note.site}"` : note.site;
-              line(`To keep them, start froede in <b class="plain">${text(note.startIn)}</b> with`);
+              line(froedeI18n.t('To keep them, start froede in <b class="plain">{folder}</b> with', { folder: text(note.startIn) }));
               const command = `--site ${site}`;
               const row = document.createElement("div");
               row.className = "command";
@@ -237,10 +237,10 @@ const froedeSlides = (() => {
               code.title = command;
               row.append(
                 code,
-                froedeUi.button("Copy", "copy", () => {
+                froedeUi.button(froedeI18n.t("Copy"), "copy", () => {
                   navigator.clipboard.writeText(command).then(
-                    () => froedeUi.toast("froede: copied"),
-                    () => froedeUi.toast("froede: the browser did not allow copying", "bad"),
+                    () => froedeUi.toast(froedeI18n.t("froede: copied")),
+                    () => froedeUi.toast(froedeI18n.t("froede: the browser did not allow copying"), "bad"),
                   );
                 }),
               );
@@ -248,7 +248,7 @@ const froedeSlides = (() => {
             }
           }
         } else if (!reorderable) {
-          line("Slides written in React are put in order in their own file.");
+          line(froedeI18n.t("Slides written in React are put in order in their own file."));
         }
       },
       destroy(): void {
